@@ -1,11 +1,12 @@
 import type { AuthSession, Booking, CoachProfile, PodcastEpisode, ServiceListing } from './types'
 import { getDemoServices } from './DemoCatalog'
+import publicConfig from '../../config.public.json'
 
 const SESSION_STORAGE_KEY = 'living-dawn-session'
 
 export class SupabaseService {
-  private readonly url = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, '')
-  private readonly anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+  private readonly url = publicConfig.SUPABASE_URL?.replace(/\/$/, '')
+  private readonly anonKey = publicConfig.SUPABASE_PUBLISHABLE_KEY
 
   isConfigured(): boolean {
     return Boolean(this.url && this.anonKey)
@@ -25,7 +26,7 @@ export class SupabaseService {
   }
 
   private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
-    if (!this.url || !this.anonKey) throw new Error('Connect Supabase by setting VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.')
+    if (!this.url || !this.anonKey) throw new Error('Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to config.public.json.')
     const session = this.savedSession
     const response = await fetch(`${this.url}${path}`, {
       ...options,

@@ -23,7 +23,7 @@ For my System Design, I still need to figure out if I want to use Firebase or no
 - `src/model/` contains the Supabase service and shared application types.
 - `supabase/migrations/` contains the PostgreSQL schema, row-level security policies, capacity validation, and booking RPC.
 
-Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to connect the app to Supabase. Until those values are set, the calendar displays a sample schedule. Apply the migration in the Supabase SQL editor or with the Supabase CLI before using signup and booking. Do not put a Supabase service-role key in the browser app.
+The app reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the root `config.public.json`. Until those values are set, the calendar displays a sample schedule. Apply the migration in the Supabase SQL editor or with the Supabase CLI before using signup and booking. Do not put a Supabase secret or service-role key in the browser app.
 
 ## Daily Goals
 
