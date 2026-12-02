@@ -10,7 +10,11 @@ export interface AccountPageView {
 }
 
 export class AccountPresenter {
-  constructor(private readonly view: AccountPageView) {}
+  private readonly view: AccountPageView
+
+  constructor(view: AccountPageView) {
+    this.view = view
+  }
 
   async load(): Promise<void> {
     this.view.showEmail(supabaseService.currentUserEmail)
