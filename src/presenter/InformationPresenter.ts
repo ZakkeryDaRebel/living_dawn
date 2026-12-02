@@ -40,7 +40,13 @@ const pages: Record<string, InformationPageData> = {
 }
 
 export class InformationPresenter {
-  constructor(private readonly view: InformationPageView, private readonly pageKey: string) {}
+  private readonly view: InformationPageView
+  private readonly pageKey: string
+
+  constructor(view: InformationPageView, pageKey: string) {
+    this.view = view
+    this.pageKey = pageKey
+  }
   async load(): Promise<void> {
     const page = { ...(pages[this.pageKey] ?? pages.about), items: [...(pages[this.pageKey] ?? pages.about).items] }
     if (this.pageKey === 'podcasts') {
