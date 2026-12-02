@@ -10,7 +10,11 @@ export interface ServicePageView {
 }
 
 export class ServicePresenter {
-  constructor(private readonly view: ServicePageView) {}
+  private readonly view: ServicePageView
+
+  constructor(view: ServicePageView) {
+    this.view = view
+  }
 
   async load(): Promise<void> {
     this.view.showLoading(true)
