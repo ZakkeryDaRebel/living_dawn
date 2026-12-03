@@ -1,0 +1,132 @@
+import { anything, capture, deepEqual, instance, mock, verify, when } from 'ts-mockito'
+import { AccountPresenter } from '../../src/presenter/AccountPresenter'
+import type { AccountPageView } from '../../src/presenter/AccountPresenter'
+import { ServicePresenter } from '../../src/presenter/ServicePresenter'
+import type { ServicePageView } from '../../src/presenter/ServicePresenter'
+import { InformationPresenter } from '../../src/presenter/InformationPresenter'
+import type { InformationPageView } from '../../src/presenter/InformationPresenter'
+import type { SupabaseService } from '../../src/model/SupabaseService'
+import { serviceFixture } from '../fixtures/serviceFixture'
+
+describe('ServicePresenter', () => {
+  it('loads services and clears the loading state', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<ServicePageView>()
+    when(backend.getServices()).thenResolve([serviceFixture])
+
+    await new ServicePresenter(instance(view), { create: () => instance(backend) }).load()
+
+    verify(backend.getServices()).once()
+    verify(view.showLoading(true)).once()
+    verify(view.showServices(deepEqual([serviceFixture]))).once()
+    verify(view.showLoading(false)).once()
+  })
+
+  it('uses the operation location for non-Error failures and still runs cleanup', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<ServicePageView>()
+    when(backend.getServices()).thenReturn(Promise.reject('unexpected failure'))
+
+    await new ServicePresenter(instance(view), { create: () => instance(backend) }).load()
+
+    verify(view.showError('Could not load the calendar.')).once()
+    verify(view.showLoading(false)).once()
+  })
+
+  it('reserves a session and reports a useful backend failure', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<ServicePageView>()
+    when(backend.reserveSession('session-1', 0, 'cash')).thenReject(new Error('Sign in to book.'))
+
+    await new ServicePresenter(instance(view), { create: () => instance(backend) }).book('session-1')
+
+    verify(backend.reserveSession('session-1', 0, 'cash')).once()
+    verify(view.showBookingState('session-1')).once()
+    verify(view.showError('Sign in to book.')).once()
+    verify(view.showBookingState(null)).once()
+  })
+})
+
+describe('InformationPresenter', () => {
+  it('maps podcast data into view-ready links', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<InformationPageView>()
+    when(backend.getPublishedPodcasts()).thenResolve([{
+      id: 'episode-1', title: 'Rest and reset', description: 'Small steps toward rest.',
+      audio_url: 'https://example.test/rest.mp3', published_at: '2030-01-01T00:00:00Z', duration_seconds: 1250,
+    }])
+
+    await new InformationPresenter(instance(view), 'podcasts', { create: () => instance(backend) }).load()
+
+    verify(backend.getPublishedPodcasts()).once()
+    verify(view.showPage(deepEqual({
+      eyebrow: 'Listen in', title: 'The Living Dawn podcast',
+      intro: 'Conversations and short reflections for a more grounded, connected approach to health.',
+      items: [{ title: 'Rest and reset', description: 'Small steps toward rest.', href: 'https://example.test/rest.mp3', label: '21 min · Listen' }],
+    }))).once()
+  })
+
+  it('adds published coach profiles to the public about page', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<InformationPageView>()
+    when(backend.getActiveCoaches()).thenResolve([{
+      profile_id: 'coach-public', full_name: 'Public Coach', bio: 'Movement and rest.',
+      credentials: 'NBC-HWC', specialties: ['movement', 'sleep'],
+    }])
+
+    await new InformationPresenter(instance(view), 'about', { create: () => instance(backend) }).load()
+
+    verify(backend.getActiveCoaches()).once()
+    verify(view.showPage(anything())).once()
+    const [page] = capture(view.showPage).last()
+    expect(page.title).toBe('Wellness with room for real life')
+    expect(page.items).toContainEqual({
+      title: 'Public Coach',
+      description: 'NBC-HWC · Specialties: movement, sleep · Movement and rest.',
+    })
+  })
+})
+
+describe('AccountPresenter', () => {
+  it('keeps an anonymous visitor signed out and never requests their bookings', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<AccountPageView>()
+    when(backend.getCurrentUserEmail()).thenResolve(null)
+
+    await new AccountPresenter(instance(view), { create: () => instance(backend) }).load()
+
+    verify(backend.getCurrentUserEmail()).once()
+    verify(backend.getMyBookings()).never()
+    verify(view.showEmail(null)).once()
+    verify(view.showBookings(deepEqual([]))).once()
+
+    const failedBackend = mock<SupabaseService>()
+    const failedView = mock<AccountPageView>()
+    when(failedBackend.getCurrentUserEmail()).thenReject(new Error('Auth unavailable'))
+    await new AccountPresenter(instance(failedView), { create: () => instance(failedBackend) }).load()
+    verify(failedView.showError('Auth unavailable')).once()
+  })
+
+  it('reports failed anonymous login, registration, magic-link, reset, and OAuth attempts', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<AccountPageView>()
+    when(backend.signIn('visitor@example.test', 'bad-password')).thenReject(new Error('Invalid credentials'))
+    when(backend.signUp('Visitor', 'visitor@example.test', 'password123')).thenReject(new Error('Registration unavailable'))
+    when(backend.sendMagicLink('visitor@example.test')).thenReject(new Error('Email service unavailable'))
+    when(backend.sendPasswordReset('visitor@example.test')).thenReject(new Error('Reset service unavailable'))
+    when(backend.signInWithGoogle()).thenReject(new Error('Google is not configured'))
+    const presenter = new AccountPresenter(instance(view), { create: () => instance(backend) })
+
+    await presenter.signIn('visitor@example.test', 'bad-password')
+    await presenter.signUp('Visitor', 'visitor@example.test', 'password123')
+    await presenter.sendMagicLink('visitor@example.test')
+    await presenter.sendPasswordReset('visitor@example.test')
+    await presenter.signInWithGoogle()
+
+    verify(view.showError('Invalid credentials')).once()
+    verify(view.showError('Registration unavailable')).once()
+    verify(view.showError('Email service unavailable')).once()
+    verify(view.showError('Reset service unavailable')).once()
+    verify(view.showError('Google is not configured')).once()
+  })
+})

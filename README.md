@@ -19,11 +19,21 @@ For my System Design, I still need to figure out if I want to use Firebase or no
 ## MVP app structure
 
 - `src/component/` contains React pages and navigation.
-- `src/presenter/` contains page presenters and view interfaces. Presenters do not import React.
-- `src/model/` contains the Supabase service and shared application types.
+- `src/component/userInfo/` provides `useUserInfo`, `useUserInfoActions`, and `useSupabaseConnection` through a shared provider. Supabase Auth remains the session source of truth; the hook does not duplicate tokens into app-managed storage.
+- `src/presenter/` contains page presenters and view interfaces. Presenters do not import React; they share the generic `Presenter<V, S>` base class for view/service storage and failure reporting.
+- `src/model/` contains the abstract service parent, Supabase service and its factory, and shared application types.
 - `supabase/migrations/` contains the PostgreSQL schema, row-level security policies, capacity validation, and booking RPC.
 
+Presenters receive a typed service factory so unit tests can supply mocked service instances. `ManagementPresenter` validates and normalizes Coach Studio form input before sending typed values to the model.
+
 The app reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the root `config.public.json`. Until those values are set, the calendar displays a sample schedule. Apply the migration in the Supabase SQL editor or with the Supabase CLI before using signup and booking. Do not put a Supabase secret or service-role key in the browser app.
+
+## Tests
+
+- `npm test` runs the Jest unit tests (presenters with `ts-mockito`) and integration tests.
+- `npm run test:e2e` runs the Playwright browser tests for pages available to signed-out visitors. Install its browser once with `npx playwright install chromium`.
+
+The Supabase integration tests use a local mocked HTTP response, and the browser tests intercept Supabase REST calls; neither writes to the live project or sends authentication emails.
 
 ## Account authentication setup
 

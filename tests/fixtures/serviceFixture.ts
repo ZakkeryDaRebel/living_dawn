@@ -1,0 +1,21 @@
+import type { ServiceListing } from '../../src/model/types'
+
+export const serviceFixture: ServiceListing = {
+  id: 'yoga-1',
+  coach_id: 'coach-1',
+  name: 'Slow Flow Yoga',
+  short_description: 'An all-levels class for a grounded start.',
+  service_type: 'group_class',
+  base_price_cents: 1800,
+  currency: 'USD',
+  appointment_duration_minutes: null,
+  sessions: [{
+    id: 'session-1',
+    service_id: 'yoga-1',
+    starts_at: '2030-05-10T16:00:00.000Z',
+    ends_at: '2030-05-10T17:00:00.000Z',
+    location: 'The Sunroom',
+    capacity: 10,
+    status: 'open',
+  }],
+}

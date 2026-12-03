@@ -1,24 +1,29 @@
-import { supabaseService } from '../model/SupabaseService'
+import { supabaseServiceFactory } from '../model/SupabaseService'
+import type { ServicePort } from '../model/Service'
+import type { ServiceFactory } from '../model/ServiceFactory'
+import type { SupabaseService } from '../model/SupabaseService'
 import type { Booking } from '../model/types'
+import { Presenter, type View } from './Presenter'
 
-export interface AccountPageView {
+export type AccountBackend = ServicePort<SupabaseService,
+  'onAuthStateChange' | 'getCurrentUserEmail' | 'getMyBookings' | 'signIn' | 'signUp' |
+  'signInWithGoogle' | 'sendMagicLink' | 'sendPasswordReset' | 'updatePassword' | 'signOut'>
+
+export interface AccountPageView extends View {
   showEmail(email: string | null): void
   showBookings(bookings: Booking[]): void
   showLoading(loading: boolean): void
   showMessage(message: string): void
-  showError(message: string): void
   showPasswordResetForm(show: boolean): void
 }
 
-export class AccountPresenter {
-  private readonly view: AccountPageView
-
-  constructor(view: AccountPageView) {
-    this.view = view
+export class AccountPresenter extends Presenter<AccountPageView, AccountBackend> {
+  constructor(view: AccountPageView, serviceFactory: ServiceFactory<AccountBackend> = supabaseServiceFactory) {
+    super(view, serviceFactory)
   }
 
   initialize(): () => void {
-    const unsubscribe = supabaseService.onAuthStateChange((event, email) => {
+    const unsubscribe = this.service.onAuthStateChange((event, email) => {
       this.view.showEmail(email)
       if (event === 'PASSWORD_RECOVERY') {
         this.view.showPasswordResetForm(true)
@@ -34,13 +39,13 @@ export class AccountPresenter {
   }
 
   async load(): Promise<void> {
-    try {
-      const email = await supabaseService.getCurrentUserEmail()
-      this.view.showEmail(email)
-      if (email) await this.loadBookings(email)
-    } catch (error) {
-      this.view.showError(this.messageFor(error, 'Could not restore your account session.'))
-    }
+    const email = await this.doFailureReportingOperation(
+      () => this.service.getCurrentUserEmail(), undefined, 'your account session',
+    )
+    if (email === undefined) return
+    this.view.showEmail(email)
+    if (email) await this.loadBookings(email)
+    else this.view.showBookings([])
   }
 
   private async loadBookings(email: string | null): Promise<void> {
@@ -49,83 +54,68 @@ export class AccountPresenter {
       return
     }
     this.view.showLoading(true)
-    try {
-      this.view.showBookings(await supabaseService.getMyBookings())
-    } catch (error) {
-      this.view.showError(this.messageFor(error, 'Could not load your bookings.'))
-    } finally {
-      this.view.showLoading(false)
-    }
+    const bookings = await this.doFailureReportingOperation(
+      () => this.service.getMyBookings(),
+      () => this.view.showLoading(false),
+      'your bookings',
+    )
+    if (bookings) this.view.showBookings(bookings)
   }
 
   async signIn(email: string, password: string): Promise<void> {
-    try {
-      await supabaseService.signIn(email, password)
+    await this.doFailureReportingOperation(async () => {
+      await this.service.signIn(email, password)
       this.view.showMessage('You’re signed in.')
-    } catch (error) {
-      this.view.showError(this.messageFor(error, 'Could not sign in.'))
-    }
+    }, undefined, 'your sign-in request')
   }
 
   async signUp(name: string, email: string, password: string): Promise<void> {
-    try {
-      const confirmedImmediately = await supabaseService.signUp(name, email, password)
+    await this.doFailureReportingOperation(async () => {
+      const confirmedImmediately = await this.service.signUp(name, email, password)
       this.view.showMessage(confirmedImmediately
         ? 'Your account is ready.'
         : 'Check your email for a verification link. You can sign in after confirming your address.')
-    } catch (error) {
-      this.view.showError(this.messageFor(error, 'Could not create your account.'))
-    }
+    }, undefined, 'your registration')
   }
 
   async signInWithGoogle(): Promise<void> {
-    try {
-      await supabaseService.signInWithGoogle()
-    } catch (error) {
-      this.view.showError(this.messageFor(error, 'Google sign-in is unavailable. Check that Google is enabled in Supabase Auth.'))
-    }
+    await this.doFailureReportingOperation(
+      () => this.service.signInWithGoogle(), undefined, 'Google sign-in',
+    )
   }
 
   async sendMagicLink(email: string): Promise<void> {
-    try {
-      await supabaseService.sendMagicLink(email)
+    await this.doFailureReportingOperation(async () => {
+      await this.service.sendMagicLink(email)
       this.view.showMessage('If an account exists for that address, a sign-in link is on its way.')
-    } catch (error) {
-      this.view.showError(this.messageFor(error, 'Could not send a sign-in link.'))
-    }
+    }, undefined, 'your sign-in link')
   }
 
   async sendPasswordReset(email: string): Promise<void> {
-    try {
-      await supabaseService.sendPasswordReset(email)
+    await this.doFailureReportingOperation(async () => {
+      await this.service.sendPasswordReset(email)
       this.view.showMessage('If an account exists for that address, a password reset link is on its way.')
-    } catch (error) {
-      this.view.showError(this.messageFor(error, 'Could not send a password reset link.'))
-    }
+    }, undefined, 'your password reset request')
   }
 
   async updatePassword(password: string): Promise<void> {
-    try {
-      await supabaseService.updatePassword(password)
+    await this.doFailureReportingOperation(async () => {
+      await this.service.updatePassword(password)
       this.view.showPasswordResetForm(false)
       this.view.showMessage('Your password has been updated.')
-    } catch (error) {
-      this.view.showError(this.messageFor(error, 'Could not update your password.'))
-    }
+    }, undefined, 'your password update')
   }
 
   async signOut(): Promise<void> {
-    try {
-      await supabaseService.signOut()
+    await this.doFailureReportingOperation(async () => {
+      await this.service.signOut()
       this.view.showEmail(null)
       this.view.showBookings([])
       this.view.showMessage('You’re signed out.')
-    } catch (error) {
-      this.view.showError(this.messageFor(error, 'Could not sign out.'))
-    }
-  }
-
-  private messageFor(error: unknown, fallback: string): string {
-    return error instanceof Error ? error.message : fallback
+    }, undefined, 'sign-out')
   }
 }
+
+export type AccountPresenterFactory = (view: AccountPageView) => AccountPresenter
+
+export const defaultAccountPresenterFactory: AccountPresenterFactory = (view) => new AccountPresenter(view)

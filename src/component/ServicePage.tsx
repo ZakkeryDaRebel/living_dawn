@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ServicePresenter } from '../presenter/ServicePresenter'
+import { defaultServicePresenterFactory, type ServicePresenterFactory } from '../presenter/ServicePresenter'
 import type { ServiceListing } from '../model/types'
-import { supabaseService } from '../model/SupabaseService'
+import { useSupabaseConnection } from './userInfo/UserInfoHooks'
 
 function formatDate(value: string, options: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat('en-US', options).format(new Date(value))
@@ -11,19 +11,20 @@ function money(cents: number, currency: string): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(cents / 100)
 }
 
-export function ServicePage() {
+export function ServicePage({ presenterFactory = defaultServicePresenterFactory }: { presenterFactory?: ServicePresenterFactory } = {}) {
+  const isSupabaseConfigured = useSupabaseConnection()
   const [services, setServices] = useState<ServiceListing[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [bookingSession, setBookingSession] = useState<string | null>(null)
-  const presenter = useMemo(() => new ServicePresenter({
+  const presenter = useMemo(() => presenterFactory({
     showLoading: setLoading,
     showServices: setServices,
     showError: setError,
     showNotice: setNotice,
     showBookingState: setBookingSession,
-  }), [])
+  }), [presenterFactory])
 
   useEffect(() => { void presenter.load() }, [presenter])
 
@@ -51,7 +52,7 @@ export function ServicePage() {
           <p>Browse upcoming classes and one-on-one sessions. A little room on your calendar can be a good place to begin.</p>
         </div>
         <p className="payment-note">Reservations are saved to your account. Payment is arranged with the coach for this MVP.</p>
-        {!supabaseService.isConfigured() && <p className="demo-banner">Preview schedule · Connect Supabase to show your live services and sessions.</p>}
+        {!isSupabaseConfigured && <p className="demo-banner">Preview schedule · Connect Supabase to show your live services and sessions.</p>}
         {notice && <p className="notice-banner" role="status">{notice} <a href="#account">View my account →</a></p>}
         {error && <p className="error-banner" role="alert">{error} {error.includes('Sign in') && <a href="#account">Go to my account →</a>}</p>}
         {loading ? <div className="loading-state">Gathering the next opportunities…</div> : services.length === 0 ? (

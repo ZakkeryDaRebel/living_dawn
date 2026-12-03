@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { AccountPresenter } from '../presenter/AccountPresenter'
+import { defaultAccountPresenterFactory, type AccountPresenterFactory } from '../presenter/AccountPresenter'
 import type { Booking } from '../model/types'
-import { supabaseService } from '../model/SupabaseService'
+import { useSupabaseConnection } from './userInfo/UserInfoHooks'
 
 type AuthMode = 'sign-in' | 'sign-up' | 'magic-link' | 'forgot-password'
 
-export function AccountPage() {
+export function AccountPage({ presenterFactory = defaultAccountPresenterFactory }: { presenterFactory?: AccountPresenterFactory } = {}) {
+  const isSupabaseConfigured = useSupabaseConnection()
   const [email, setEmail] = useState<string | null>(null)
   const [bookings, setBookings] = useState<Booking[]>([])
   const [loading, setLoading] = useState(false)
@@ -17,14 +18,14 @@ export function AccountPage() {
   const [formEmail, setFormEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const presenter = useMemo(() => new AccountPresenter({
+  const presenter = useMemo(() => presenterFactory({
     showEmail: setEmail,
     showBookings: setBookings,
     showLoading: setLoading,
     showMessage: setMessage,
     showError: setError,
     showPasswordResetForm: setPasswordReset,
-  }), [])
+  }), [presenterFactory])
 
   useEffect(() => presenter.initialize(), [presenter])
 
@@ -84,18 +85,18 @@ export function AccountPage() {
           {mode === 'sign-up' && <label>Your name<input required autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} /></label>}
           <label>Email address<input required type="email" autoComplete="email" value={formEmail} onChange={(event) => setFormEmail(event.target.value)} /></label>
           {(mode === 'sign-in' || mode === 'sign-up') && <label>Password<input required minLength={8} type="password" autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} /></label>}
-          <button className="button button-dark form-submit" type="submit" disabled={!supabaseService.isConfigured()}>
+          <button className="button button-dark form-submit" type="submit" disabled={!isSupabaseConfigured}>
             {mode === 'sign-up' ? 'Create account' : mode === 'sign-in' ? 'Sign in' : mode === 'magic-link' ? 'Email me a sign-in link' : 'Email me a reset link'} <span aria-hidden="true">↗</span>
           </button>
         </form>
         {mode === 'sign-in' && <>
           <div className="auth-links"><button className="text-button" type="button" onClick={() => selectMode('forgot-password')}>Forgot password?</button><button className="text-button" type="button" onClick={() => selectMode('magic-link')}>Use a magic link</button></div>
           <div className="auth-divider"><span>or</span></div>
-          <button className="google-button" type="button" onClick={() => { setError(''); setMessage(''); void presenter.signInWithGoogle() }} disabled={!supabaseService.isConfigured()}><span className="google-mark">G</span> Continue with Google</button>
+          <button className="google-button" type="button" onClick={() => { setError(''); setMessage(''); void presenter.signInWithGoogle() }} disabled={!isSupabaseConfigured}><span className="google-mark">G</span> Continue with Google</button>
         </>}
         {mode === 'sign-up' && <p className="form-hint">We’ll email you a verification link before your account can sign in.</p>}
         {mode === 'magic-link' && <p className="form-hint">We’ll send a sign-in link to an existing account at that address.</p>}
-        {!supabaseService.isConfigured() && <p className="form-hint">Add your Supabase URL and publishable key to <code>config.public.json</code> to enable accounts.</p>}
+        {!isSupabaseConfigured && <p className="form-hint">Add your Supabase URL and publishable key to <code>config.public.json</code> to enable accounts.</p>}
       </div>}
     </section>
   )

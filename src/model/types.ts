@@ -90,9 +90,32 @@ export type ManagerAccess = {
   isAdmin: boolean
 }
 
+export type UserInfo = {
+  userId: string | null
+  email: string | null
+  isCoach: boolean
+  isAdmin: boolean
+  isLoading: boolean
+}
+
+export const emptyUserInfo: UserInfo = {
+  userId: null,
+  email: null,
+  isCoach: false,
+  isAdmin: false,
+  isLoading: false,
+}
+
 export type ManagerDashboardData = {
   services: ServiceListing[]
   sessions: Session[]
   weeklyAvailability: WeeklyAvailability[]
   overrides: AvailabilityOverride[]
+}
+
+export const emptyManagerDashboard: ManagerDashboardData = {
+  services: [],
+  sessions: [],
+  weeklyAvailability: [],
+  overrides: [],
 }

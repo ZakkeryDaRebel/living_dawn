@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AccountPage } from './component/AccountPage'
 import { AboutPage, BlogPage, PodcastPage, WhatWeOfferPage } from './component/InformationPages'
 import { ManagementPage } from './component/ManagementPage'
 import { ServicePage } from './component/ServicePage'
 import { SiteHeader, type PageKey } from './component/SiteHeader'
-import { supabaseService } from './model/SupabaseService'
+import { useUserInfo, useUserInfoActions } from './component/userInfo/UserInfoHooks'
+import { AppPresenter } from './presenter/AppPresenter'
 import './App.css'
 
 function pageFromHash(): PageKey {
@@ -16,7 +17,16 @@ function pageFromHash(): PageKey {
 
 function App() {
   const [page, setPage] = useState<PageKey>(pageFromHash)
-  const [canManage, setCanManage] = useState(false)
+  const [appError, setAppError] = useState('')
+  const userInfo = useUserInfo()
+  const { updateUserInfo, setSupabaseConnection } = useUserInfoActions()
+  const canManage = userInfo.isCoach || userInfo.isAdmin
+
+  const presenter = useMemo(() => new AppPresenter({
+    updateUserInfo,
+    setSupabaseConnection,
+    showError: setAppError,
+  }), [setSupabaseConnection, updateUserInfo])
 
   useEffect(() => {
     const syncPage = () => setPage(pageFromHash())
@@ -24,21 +34,13 @@ function App() {
     return () => window.removeEventListener('hashchange', syncPage)
   }, [])
 
-  useEffect(() => {
-    const refreshAccess = () => {
-      void supabaseService.getManagerAccess()
-        .then((access) => setCanManage(access.isCoach || access.isAdmin))
-        .catch(() => setCanManage(false))
-    }
-    const unsubscribe = supabaseService.onAuthStateChange(() => queueMicrotask(refreshAccess))
-    refreshAccess()
-    return unsubscribe
-  }, [])
+  useEffect(() => presenter.initialize(), [presenter])
 
   return (
     <div className="site-shell">
       <SiteHeader activePage={page} canManage={canManage} />
       <main>
+        {appError && <p className="error-banner" role="alert">{appError}</p>}
         {page === 'services' && <ServicePage />}
         {page === 'account' && <AccountPage />}
         {page === 'blog' && <BlogPage />}

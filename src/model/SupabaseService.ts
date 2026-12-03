@@ -1,6 +1,8 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import publicConfig from '../../config.public.json'
 import { getDemoServices } from './DemoCatalog'
+import { Service } from './Service'
+import type { ServiceFactory } from './ServiceFactory'
 import type {
   AvailabilityOverride,
   Booking,
@@ -16,7 +18,7 @@ import type {
 const supabaseUrl = publicConfig.SUPABASE_URL.replace(/\/$/, '')
 const publishableKey = publicConfig.SUPABASE_PUBLISHABLE_KEY
 
-const supabase = createClient(supabaseUrl, publishableKey, {
+const defaultClient = createClient(supabaseUrl, publishableKey, {
   auth: {
     autoRefreshToken: true,
     detectSessionInUrl: true,
@@ -25,19 +27,32 @@ const supabase = createClient(supabaseUrl, publishableKey, {
   },
 })
 
-export class SupabaseService {
+function groupByServiceId<T extends { service_id: string }>(items: T[]): Map<string, T[]> {
+  const grouped = new Map<string, T[]>()
+  items.forEach((item) => grouped.set(item.service_id, [...(grouped.get(item.service_id) ?? []), item]))
+  return grouped
+}
+
+export class SupabaseService extends Service {
+  private readonly supabase: SupabaseClient
+
+  constructor(client: SupabaseClient = defaultClient) {
+    super()
+    this.supabase = client
+  }
+
   isConfigured(): boolean {
     return Boolean(supabaseUrl && publishableKey)
   }
 
   async getCurrentUserEmail(): Promise<string | null> {
-    const { data, error } = await supabase.auth.getSession()
+    const { data, error } = await this.supabase.auth.getSession()
     if (error) throw error
     return data.session?.user.email ?? null
   }
 
   onAuthStateChange(callback: (event: string, email: string | null) => void): () => void {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: { subscription } } = this.supabase.auth.onAuthStateChange((event, session) => {
       callback(event, session?.user.email ?? null)
     })
     return () => subscription.unsubscribe()
@@ -46,10 +61,10 @@ export class SupabaseService {
   async getServices(): Promise<ServiceListing[]> {
     if (!this.isConfigured()) return getDemoServices()
     const [servicesResult, sessionsResult] = await Promise.all([
-      supabase.from('services')
+      this.supabase.from('services')
         .select('id,coach_id,name,short_description,service_type,base_price_cents,currency,appointment_duration_minutes')
         .eq('is_published', true).eq('is_active', true).order('name'),
-      supabase.from('sessions')
+      this.supabase.from('sessions')
         .select('id,service_id,starts_at,ends_at,location,capacity,status')
         .eq('status', 'open').gte('starts_at', new Date().toISOString()).order('starts_at'),
     ])
@@ -57,13 +72,12 @@ export class SupabaseService {
     if (sessionsResult.error) throw sessionsResult.error
     const services = servicesResult.data as Omit<ServiceListing, 'sessions'>[]
     const sessions = sessionsResult.data as ServiceListing['sessions']
-    const sessionMap = new Map<string, ServiceListing['sessions']>()
-    sessions.forEach((session) => sessionMap.set(session.service_id, [...(sessionMap.get(session.service_id) ?? []), session]))
-    return services.map((service) => ({ ...service, sessions: sessionMap.get(service.id) ?? [] }))
+    const sessionsByService = groupByServiceId(sessions)
+    return services.map((service) => ({ ...service, sessions: sessionsByService.get(service.id) ?? [] }))
   }
 
   async signUp(name: string, email: string, password: string): Promise<boolean> {
-    const { data, error } = await supabase.auth.signUp({
+    const { data, error } = await this.supabase.auth.signUp({
       email,
       password,
       options: {
@@ -76,12 +90,12 @@ export class SupabaseService {
   }
 
   async signIn(email: string, password: string): Promise<void> {
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    const { error } = await this.supabase.auth.signInWithPassword({ email, password })
     if (error) throw error
   }
 
   async signInWithGoogle(): Promise<void> {
-    const { error } = await supabase.auth.signInWithOAuth({
+    const { error } = await this.supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: window.location.origin },
     })
@@ -89,7 +103,7 @@ export class SupabaseService {
   }
 
   async sendMagicLink(email: string): Promise<void> {
-    const { error } = await supabase.auth.signInWithOtp({
+    const { error } = await this.supabase.auth.signInWithOtp({
       email,
       options: {
         emailRedirectTo: window.location.origin,
@@ -100,24 +114,24 @@ export class SupabaseService {
   }
 
   async sendPasswordReset(email: string): Promise<void> {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    const { error } = await this.supabase.auth.resetPasswordForEmail(email, {
       redirectTo: window.location.origin,
     })
     if (error) throw error
   }
 
   async updatePassword(password: string): Promise<void> {
-    const { error } = await supabase.auth.updateUser({ password })
+    const { error } = await this.supabase.auth.updateUser({ password })
     if (error) throw error
   }
 
   async signOut(): Promise<void> {
-    const { error } = await supabase.auth.signOut({ scope: 'local' })
+    const { error } = await this.supabase.auth.signOut({ scope: 'local' })
     if (error) throw error
   }
 
   async getMyBookings(): Promise<Booking[]> {
-    const { data, error } = await supabase.from('bookings')
+    const { data, error } = await this.supabase.from('bookings')
       .select('id,status,subtotal_cents,total_cents,currency,created_at,session:sessions(id,starts_at,ends_at,service:services(name))')
       .order('created_at', { ascending: false })
     if (error) throw error
@@ -126,7 +140,7 @@ export class SupabaseService {
 
   async getPublishedPodcasts(): Promise<PodcastEpisode[]> {
     if (!this.isConfigured()) return []
-    const { data, error } = await supabase.from('podcast_episodes')
+    const { data, error } = await this.supabase.from('podcast_episodes')
       .select('id,title,description,audio_url,published_at,duration_seconds')
       .not('published_at', 'is', null).lte('published_at', new Date().toISOString())
       .order('published_at', { ascending: false })
@@ -136,20 +150,20 @@ export class SupabaseService {
 
   async getActiveCoaches(): Promise<CoachProfile[]> {
     if (!this.isConfigured()) return []
-    const { data, error } = await supabase.from('public_coaches')
+    const { data, error } = await this.supabase.from('public_coaches')
       .select('profile_id,full_name,bio,credentials,specialties').order('full_name')
     if (error) throw error
     return data as CoachProfile[]
   }
 
   async getManagerAccess(): Promise<ManagerAccess> {
-    const { data: { session } } = await supabase.auth.getSession()
+    const { data: { session } } = await this.supabase.auth.getSession()
     const user = session?.user
     if (!user) return { userId: null, coachId: null, isCoach: false, isAdmin: false }
 
     const [coachResult, adminResult] = await Promise.all([
-      supabase.from('coaches').select('profile_id,is_active').eq('profile_id', user.id).maybeSingle(),
-      supabase.from('admin_users').select('profile_id').eq('profile_id', user.id).maybeSingle(),
+      this.supabase.from('coaches').select('profile_id,is_active').eq('profile_id', user.id).maybeSingle(),
+      this.supabase.from('admin_users').select('profile_id').eq('profile_id', user.id).maybeSingle(),
     ])
     if (coachResult.error) throw coachResult.error
     if (adminResult.error) throw adminResult.error
@@ -162,20 +176,20 @@ export class SupabaseService {
   }
 
   async getManagerCoachOptions(): Promise<CoachProfile[]> {
-    const { data, error } = await supabase.rpc('list_managed_coaches')
+    const { data, error } = await this.supabase.rpc('list_managed_coaches')
     if (error) throw error
     return data as CoachProfile[]
   }
 
   async getManagerDashboard(coachId: string): Promise<ManagerDashboardData> {
     const [serviceResult, weeklyResult, overrideResult] = await Promise.all([
-      supabase.from('services')
+      this.supabase.from('services')
         .select('id,coach_id,name,short_description,service_type,base_price_cents,currency,appointment_duration_minutes,is_published,is_active')
         .eq('coach_id', coachId).order('name'),
-      supabase.from('coach_weekly_availability')
+      this.supabase.from('coach_weekly_availability')
         .select('id,coach_id,day_of_week,start_local_time,end_local_time,time_zone,effective_from,effective_until,is_active')
         .eq('coach_id', coachId).order('day_of_week').order('start_local_time'),
-      supabase.from('coach_availability_overrides')
+      this.supabase.from('coach_availability_overrides')
         .select('id,coach_id,local_date,override_type,start_local_time,end_local_time')
         .eq('coach_id', coachId).order('local_date', { ascending: false }),
     ])
@@ -187,14 +201,13 @@ export class SupabaseService {
     const serviceIds = services.map((service) => service.id)
     let sessions: Session[] = []
     if (serviceIds.length) {
-      const sessionResult = await supabase.from('sessions')
+      const sessionResult = await this.supabase.from('sessions')
         .select('id,service_id,starts_at,ends_at,location,capacity,status,price_override_cents')
         .in('service_id', serviceIds).order('starts_at')
       if (sessionResult.error) throw sessionResult.error
       sessions = sessionResult.data as Session[]
     }
-    const sessionsByService = new Map<string, Session[]>()
-    sessions.forEach((session) => sessionsByService.set(session.service_id, [...(sessionsByService.get(session.service_id) ?? []), session]))
+    const sessionsByService = groupByServiceId(sessions)
 
     return {
       services: services.map((service) => ({ ...service, sessions: sessionsByService.get(service.id) ?? [] })),
@@ -205,55 +218,55 @@ export class SupabaseService {
   }
 
   async createManagedService(coachId: string, service: Omit<ServiceListing, 'id' | 'coach_id' | 'sessions'> & { is_published: boolean; is_active: boolean }): Promise<void> {
-    const { error } = await supabase.from('services').insert({ ...service, coach_id: coachId })
+    const { error } = await this.supabase.from('services').insert({ ...service, coach_id: coachId })
     if (error) throw error
   }
 
   async updateManagedService(serviceId: string, changes: Partial<ServiceListing>): Promise<void> {
-    const { error } = await supabase.from('services').update(changes).eq('id', serviceId)
+    const { error } = await this.supabase.from('services').update(changes).eq('id', serviceId)
     if (error) throw error
   }
 
   async createManagedSession(session: Omit<Session, 'id' | 'status'> & { status?: Session['status']; price_override_cents?: number | null }): Promise<void> {
-    const { error } = await supabase.from('sessions').insert(session)
+    const { error } = await this.supabase.from('sessions').insert(session)
     if (error) throw error
   }
 
   async updateManagedSession(sessionId: string, changes: Partial<Session> & { price_override_cents?: number | null }): Promise<void> {
-    const { error } = await supabase.from('sessions').update(changes).eq('id', sessionId)
+    const { error } = await this.supabase.from('sessions').update(changes).eq('id', sessionId)
     if (error) throw error
   }
 
   async createWeeklyAvailability(hours: Omit<WeeklyAvailability, 'id'>): Promise<void> {
-    const { error } = await supabase.from('coach_weekly_availability').insert(hours)
+    const { error } = await this.supabase.from('coach_weekly_availability').insert(hours)
     if (error) throw error
   }
 
   async updateWeeklyAvailability(id: string, changes: Partial<WeeklyAvailability>): Promise<void> {
-    const { error } = await supabase.from('coach_weekly_availability').update(changes).eq('id', id)
+    const { error } = await this.supabase.from('coach_weekly_availability').update(changes).eq('id', id)
     if (error) throw error
   }
 
   async deleteWeeklyAvailability(id: string): Promise<void> {
-    const { error } = await supabase.from('coach_weekly_availability').delete().eq('id', id)
+    const { error } = await this.supabase.from('coach_weekly_availability').delete().eq('id', id)
     if (error) throw error
   }
 
   async createAvailabilityOverrides(overrides: Omit<AvailabilityOverride, 'id'>[]): Promise<void> {
     if (!overrides.length) return
-    const { error } = await supabase.from('coach_availability_overrides').insert(overrides)
+    const { error } = await this.supabase.from('coach_availability_overrides').insert(overrides)
     if (error) throw error
   }
 
   async deleteAvailabilityOverride(id: string): Promise<void> {
-    const { error } = await supabase.from('coach_availability_overrides').delete().eq('id', id)
+    const { error } = await this.supabase.from('coach_availability_overrides').delete().eq('id', id)
     if (error) throw error
   }
 
   async reserveSession(sessionId: string, extraAttendees = 0, method: 'stripe_card' | 'venmo' | 'cash' = 'cash'): Promise<void> {
-    const { data: { session } } = await supabase.auth.getSession()
+    const { data: { session } } = await this.supabase.auth.getSession()
     if (!session) throw new Error('Sign in or create an account before booking a session.')
-    const { error } = await supabase.rpc('reserve_booking', {
+    const { error } = await this.supabase.rpc('reserve_booking', {
       requested_session_id: sessionId,
       requested_extra_attendees: extraAttendees,
       requested_method: method,
@@ -262,4 +275,10 @@ export class SupabaseService {
   }
 }
 
-export const supabaseService = new SupabaseService()
+export class SupabaseServiceFactory implements ServiceFactory<SupabaseService> {
+  create(): SupabaseService {
+    return new SupabaseService()
+  }
+}
+
+export const supabaseServiceFactory = new SupabaseServiceFactory()

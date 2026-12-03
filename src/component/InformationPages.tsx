@@ -1,10 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { InformationPresenter, type InformationPageData } from '../presenter/InformationPresenter'
+import {
+  defaultInformationPresenterFactory,
+  type InformationPageData,
+  type InformationPresenterFactory,
+} from '../presenter/InformationPresenter'
 
-function InformationPage({ pageKey }: { pageKey: string }) {
+type InformationPageProps = { presenterFactory?: InformationPresenterFactory }
+
+function InformationPage({ pageKey, presenterFactory = defaultInformationPresenterFactory }: { pageKey: string } & InformationPageProps) {
   const [page, setPage] = useState<InformationPageData>({ eyebrow: '', title: '', intro: '', items: [] })
   const [error, setError] = useState('')
-  const presenter = useMemo(() => new InformationPresenter({ showPage: setPage, showError: setError }, pageKey), [pageKey])
+  const presenter = useMemo(() => presenterFactory({ showPage: setPage, showError: setError }, pageKey), [pageKey, presenterFactory])
   useEffect(() => { void presenter.load() }, [presenter])
 
   return <section className="inner-page information-page">
@@ -19,7 +25,7 @@ function InformationPage({ pageKey }: { pageKey: string }) {
   </section>
 }
 
-export function BlogPage() { return <InformationPage pageKey="blog" /> }
-export function PodcastPage() { return <InformationPage pageKey="podcasts" /> }
-export function WhatWeOfferPage() { return <InformationPage pageKey="offerings" /> }
-export function AboutPage() { return <InformationPage pageKey="about" /> }
+export function BlogPage(props: InformationPageProps = {}) { return <InformationPage pageKey="blog" {...props} /> }
+export function PodcastPage(props: InformationPageProps = {}) { return <InformationPage pageKey="podcasts" {...props} /> }
+export function WhatWeOfferPage(props: InformationPageProps = {}) { return <InformationPage pageKey="offerings" {...props} /> }
+export function AboutPage(props: InformationPageProps = {}) { return <InformationPage pageKey="about" {...props} /> }
