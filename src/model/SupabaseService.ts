@@ -1,7 +1,17 @@
 import { createClient } from '@supabase/supabase-js'
 import publicConfig from '../../config.public.json'
 import { getDemoServices } from './DemoCatalog'
-import type { Booking, CoachProfile, PodcastEpisode, ServiceListing } from './types'
+import type {
+  AvailabilityOverride,
+  Booking,
+  CoachProfile,
+  ManagerAccess,
+  ManagerDashboardData,
+  PodcastEpisode,
+  ServiceListing,
+  Session,
+  WeeklyAvailability,
+} from './types'
 
 const supabaseUrl = publicConfig.SUPABASE_URL.replace(/\/$/, '')
 const publishableKey = publicConfig.SUPABASE_PUBLISHABLE_KEY
@@ -130,6 +140,114 @@ export class SupabaseService {
       .select('profile_id,full_name,bio,credentials,specialties').order('full_name')
     if (error) throw error
     return data as CoachProfile[]
+  }
+
+  async getManagerAccess(): Promise<ManagerAccess> {
+    const { data: { session } } = await supabase.auth.getSession()
+    const user = session?.user
+    if (!user) return { userId: null, coachId: null, isCoach: false, isAdmin: false }
+
+    const [coachResult, adminResult] = await Promise.all([
+      supabase.from('coaches').select('profile_id,is_active').eq('profile_id', user.id).maybeSingle(),
+      supabase.from('admin_users').select('profile_id').eq('profile_id', user.id).maybeSingle(),
+    ])
+    if (coachResult.error) throw coachResult.error
+    if (adminResult.error) throw adminResult.error
+    return {
+      userId: user.id,
+      coachId: coachResult.data?.profile_id ?? null,
+      isCoach: Boolean(coachResult.data?.is_active),
+      isAdmin: Boolean(adminResult.data),
+    }
+  }
+
+  async getManagerCoachOptions(): Promise<CoachProfile[]> {
+    const { data, error } = await supabase.rpc('list_managed_coaches')
+    if (error) throw error
+    return data as CoachProfile[]
+  }
+
+  async getManagerDashboard(coachId: string): Promise<ManagerDashboardData> {
+    const [serviceResult, weeklyResult, overrideResult] = await Promise.all([
+      supabase.from('services')
+        .select('id,coach_id,name,short_description,service_type,base_price_cents,currency,appointment_duration_minutes,is_published,is_active')
+        .eq('coach_id', coachId).order('name'),
+      supabase.from('coach_weekly_availability')
+        .select('id,coach_id,day_of_week,start_local_time,end_local_time,time_zone,effective_from,effective_until,is_active')
+        .eq('coach_id', coachId).order('day_of_week').order('start_local_time'),
+      supabase.from('coach_availability_overrides')
+        .select('id,coach_id,local_date,override_type,start_local_time,end_local_time')
+        .eq('coach_id', coachId).order('local_date', { ascending: false }),
+    ])
+    if (serviceResult.error) throw serviceResult.error
+    if (weeklyResult.error) throw weeklyResult.error
+    if (overrideResult.error) throw overrideResult.error
+
+    const services = serviceResult.data as Omit<ServiceListing, 'sessions'>[]
+    const serviceIds = services.map((service) => service.id)
+    let sessions: Session[] = []
+    if (serviceIds.length) {
+      const sessionResult = await supabase.from('sessions')
+        .select('id,service_id,starts_at,ends_at,location,capacity,status,price_override_cents')
+        .in('service_id', serviceIds).order('starts_at')
+      if (sessionResult.error) throw sessionResult.error
+      sessions = sessionResult.data as Session[]
+    }
+    const sessionsByService = new Map<string, Session[]>()
+    sessions.forEach((session) => sessionsByService.set(session.service_id, [...(sessionsByService.get(session.service_id) ?? []), session]))
+
+    return {
+      services: services.map((service) => ({ ...service, sessions: sessionsByService.get(service.id) ?? [] })),
+      sessions,
+      weeklyAvailability: weeklyResult.data as WeeklyAvailability[],
+      overrides: overrideResult.data as AvailabilityOverride[],
+    }
+  }
+
+  async createManagedService(coachId: string, service: Omit<ServiceListing, 'id' | 'coach_id' | 'sessions'> & { is_published: boolean; is_active: boolean }): Promise<void> {
+    const { error } = await supabase.from('services').insert({ ...service, coach_id: coachId })
+    if (error) throw error
+  }
+
+  async updateManagedService(serviceId: string, changes: Partial<ServiceListing>): Promise<void> {
+    const { error } = await supabase.from('services').update(changes).eq('id', serviceId)
+    if (error) throw error
+  }
+
+  async createManagedSession(session: Omit<Session, 'id' | 'status'> & { status?: Session['status']; price_override_cents?: number | null }): Promise<void> {
+    const { error } = await supabase.from('sessions').insert(session)
+    if (error) throw error
+  }
+
+  async updateManagedSession(sessionId: string, changes: Partial<Session> & { price_override_cents?: number | null }): Promise<void> {
+    const { error } = await supabase.from('sessions').update(changes).eq('id', sessionId)
+    if (error) throw error
+  }
+
+  async createWeeklyAvailability(hours: Omit<WeeklyAvailability, 'id'>): Promise<void> {
+    const { error } = await supabase.from('coach_weekly_availability').insert(hours)
+    if (error) throw error
+  }
+
+  async updateWeeklyAvailability(id: string, changes: Partial<WeeklyAvailability>): Promise<void> {
+    const { error } = await supabase.from('coach_weekly_availability').update(changes).eq('id', id)
+    if (error) throw error
+  }
+
+  async deleteWeeklyAvailability(id: string): Promise<void> {
+    const { error } = await supabase.from('coach_weekly_availability').delete().eq('id', id)
+    if (error) throw error
+  }
+
+  async createAvailabilityOverrides(overrides: Omit<AvailabilityOverride, 'id'>[]): Promise<void> {
+    if (!overrides.length) return
+    const { error } = await supabase.from('coach_availability_overrides').insert(overrides)
+    if (error) throw error
+  }
+
+  async deleteAvailabilityOverride(id: string): Promise<void> {
+    const { error } = await supabase.from('coach_availability_overrides').delete().eq('id', id)
+    if (error) throw error
   }
 
   async reserveSession(sessionId: string, extraAttendees = 0, method: 'stripe_card' | 'venmo' | 'cash' = 'cash'): Promise<void> {
