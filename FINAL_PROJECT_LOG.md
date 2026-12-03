@@ -9,5 +9,6 @@
 | 11/22 | Deciding between Supabase and Firebase, creating a plan                                                      | 0.5   |
 | 11/23 | Before class setting up of the project and chatting with AI, in class discussions and planning               | 1     |
 | 12/1  | Set up Supabase, Verel, Resend, and getting the website set up with example information and format           | 2.5   |
+| 12/2  | Set up supabase sql tables, Google OAuth, Resend email, and Supabase RLS for customers, coaches, and admins  | 3     |
 
-## Total: 6 hr 30 min / 30 hr
+## Total: 10 hr 30 min / 30 hr
