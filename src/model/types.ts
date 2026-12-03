@@ -5,6 +5,7 @@ export type Session = {
   ends_at: string
   location: string | null
   capacity: number
+  price_override_cents?: number | null
   status: 'open' | 'cancelled' | 'completed'
 }
 
@@ -17,6 +18,8 @@ export type ServiceListing = {
   base_price_cents: number
   currency: string
   appointment_duration_minutes: number | null
+  is_published?: boolean
+  is_active?: boolean
   sessions: Session[]
 }
 
@@ -57,4 +60,39 @@ export type CoachProfile = {
   bio: string | null
   credentials: string | null
   specialties: string[]
+}
+
+export type WeeklyAvailability = {
+  id: string
+  coach_id: string
+  day_of_week: number
+  start_local_time: string
+  end_local_time: string
+  time_zone: string
+  effective_from: string
+  effective_until: string | null
+  is_active: boolean
+}
+
+export type AvailabilityOverride = {
+  id: string
+  coach_id: string
+  local_date: string
+  override_type: 'remove_time' | 'add_time' | 'replace_day' | 'day_off'
+  start_local_time: string | null
+  end_local_time: string | null
+}
+
+export type ManagerAccess = {
+  userId: string | null
+  coachId: string | null
+  isCoach: boolean
+  isAdmin: boolean
+}
+
+export type ManagerDashboardData = {
+  services: ServiceListing[]
+  sessions: Session[]
+  weeklyAvailability: WeeklyAvailability[]
+  overrides: AvailabilityOverride[]
 }
