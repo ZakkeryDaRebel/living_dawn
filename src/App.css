@@ -89,6 +89,8 @@ h1, .section-heading h2, .information-card h2 { font-family: 'Playfair Display',
 .account-page { background: #f8f7f2; }
 .auth-card, .account-card { max-width: 580px; padding: 30px; border: 1px solid var(--line); border-radius: 12px; background: #fffefa; }
 .auth-tabs { display: flex; gap: 21px; border-bottom: 1px solid var(--line); margin: -2px 0 23px; }
+.auth-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid var(--line); margin: -2px 0 23px; }
+.auth-heading-row .subheading { margin: 0 0 15px; }
 .auth-tab { border: 0; background: none; color: #89948b; padding: 0 0 12px; font-size: 12px; cursor: pointer; }
 .auth-tab.active { color: var(--ink); border-bottom: 2px solid #77927b; font-weight: 700; }
 .auth-card form { display: grid; gap: 15px; }
@@ -98,6 +100,14 @@ h1, .section-heading h2, .information-card h2 { font-family: 'Playfair Display',
 .form-submit { margin-top: 5px; justify-self: start; }
 .form-hint { color: #8a958b; font-size: 10px; line-height: 1.6; }
 .form-hint code { color: #5e735f; }
+.auth-links { display: flex; justify-content: space-between; gap: 12px; margin-top: 17px; }
+.auth-links .text-button { font-size: 10px; }
+.auth-divider { display: flex; align-items: center; gap: 12px; color: #a1aaa1; font-size: 10px; margin: 19px 0 14px; }
+.auth-divider::before, .auth-divider::after { content: ''; height: 1px; flex: 1; background: var(--line); }
+.google-button { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid #dce1d8; border-radius: 99px; padding: 12px 15px; background: #fffefa; color: var(--ink); font-size: 11px; cursor: pointer; }
+.google-button:hover { background: #f5f7f2; }
+.google-button:disabled { cursor: not-allowed; opacity: .6; }
+.google-mark { font: 700 15px Arial, sans-serif; color: #4285f4; }
 .account-heading { display: flex; justify-content: space-between; align-items: center; gap: 15px; border-bottom: 1px solid var(--line); padding-bottom: 21px; }
 .account-heading h2 { color: var(--ink); font-size: 17px; font-weight: 500; margin: 0; }
 .subheading { color: var(--ink); font: 500 23px 'Playfair Display', Georgia, serif; margin: 24px 0 12px; }
