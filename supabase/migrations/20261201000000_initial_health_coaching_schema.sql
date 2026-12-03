@@ -146,7 +146,7 @@ create table public.coupons (
   id uuid primary key default gen_random_uuid(),
   code text not null unique check (length(trim(code)) > 0),
   discount_type text not null check (discount_type in ('percentage', 'fixed_amount', 'bogo')),
-  discount_value integer not null check (discount_value >= 0),
+  discount_value integer not null,
   expires_at timestamptz,
   status text not null default 'active' check (status in ('active', 'partially_redeemed', 'exhausted', 'expired')),
   created_at timestamptz not null default now(),
