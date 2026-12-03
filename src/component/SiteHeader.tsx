@@ -1,4 +1,4 @@
-export type PageKey = 'services' | 'account' | 'blog' | 'podcasts' | 'offerings' | 'about'
+export type PageKey = 'services' | 'account' | 'blog' | 'podcasts' | 'offerings' | 'about' | 'manage'
 
 const links: { key: PageKey; label: string }[] = [
   { key: 'services', label: 'Calendar' },
@@ -6,15 +6,16 @@ const links: { key: PageKey; label: string }[] = [
   { key: 'about', label: 'About' },
   { key: 'blog', label: 'Journal' },
   { key: 'podcasts', label: 'Podcast' },
+  { key: 'manage', label: 'Coach Studio' },
   { key: 'account', label: 'My account' },
 ]
 
-export function SiteHeader({ activePage }: { activePage: PageKey }) {
+export function SiteHeader({ activePage, canManage }: { activePage: PageKey; canManage: boolean }) {
   return (
     <header className="site-header">
       <a className="wordmark" href="#services" aria-label="Living Dawn home">living dawn<span>.</span></a>
       <nav aria-label="Main navigation">
-        {links.map(({ key, label }) => (
+        {links.filter(({ key }) => key !== 'manage' || canManage).map(({ key, label }) => (
           <a key={key} href={`#${key}`} className={activePage === key ? 'nav-link active' : 'nav-link'} aria-current={activePage === key ? 'page' : undefined}>
             {label}
           </a>
