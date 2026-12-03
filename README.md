@@ -36,6 +36,28 @@ The account page supports email/password registration and login, email verificat
 
 Keep the Resend API key in Supabase's SMTP password setting. Never add it to `config.public.json` or frontend code. Actual delivery volume is subject to Resend account limits and Supabase Auth rate limits.
 
+TODO:
+- [ ] Purchase a domain for Living Dawn, optionally use an `auth` subdomain for authentication email, verify it in Resend, add the required DNS records, and set the verified From address in Supabase SMTP settings. A mailbox is only needed if replies should be received.
+
+## Coach and admin access
+
+Apply `20261202000000_coach_admin_management_policies.sql` after the initial schema migration. The Coach Studio navigation item appears only for users with an active row in `coaches` or a row in `admin_users`. Coaches can manage services, sessions, and availability assigned to their own profile. Admins can select and manage any coach. PostgreSQL row-level security enforces these permissions even if a user opens the management URL directly.
+
+Coach and admin membership must be assigned through trusted database or server-side administration; users cannot grant these roles to themselves from the website. To promote an already registered account, an administrator can add its existing profile ID to `public.coaches` or `public.admin_users` from the Supabase SQL Editor. Availability overrides record dates and hours; sessions remain separate, so cancel or update affected sessions in Coach Studio when adding time off.
+
+For example, after replacing the email below, run one of these as a database administrator to assign the first role:
+
+```sql
+insert into public.admin_users (profile_id)
+select id from auth.users where lower(email) = lower('owner@example.com')
+on conflict (profile_id) do nothing;
+
+-- Or assign a coach role:
+insert into public.coaches (profile_id)
+select id from auth.users where lower(email) = lower('coach@example.com')
+on conflict (profile_id) do nothing;
+```
+
 ## Daily Goals
 
 Since I am presenting on December 9th (If I am not mistaken), that means I have 21 days from the time I am writting this README.md file on November 18th. This means that I want to put in about 2 hours each day so that I can avoid working during Thanksgiving break and finish in time. Of course, I probably won't have a lot of time on certain days due to long school and work days, but if I can ensure that I put in 12-15 hours in each week (from this week till the end of Thanksgiving, and a week and a half left), then I should be able to make it in time.
