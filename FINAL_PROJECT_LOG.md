@@ -11,5 +11,6 @@
 | 12/1  | Set up Supabase, Verel, Resend, and getting the website set up with example information and format             | 2.5   |
 | 12/2  | Set up supabase sql tables, Google OAuth, Resend email, Supabase RLS for customers, coaches, & admins, & tests | 5.5   |
 | 12/4  | Set up development project with fake data, added delete account and cancel bookings, and more tests            | 2.5   |
+| 12/5  | Updated color scheme, added logo and front end changes                                                         | 1     |
 
-## Total: 14 hr 30 min / 30 hr
+## Total: 15 hr 30 min / 30 hr
