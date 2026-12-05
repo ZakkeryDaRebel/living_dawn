@@ -1,5 +1,7 @@
 {
     "SUPABASE_URL": "https://txlzaxdkjljolfggrbpy.supabase.co",
-    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_oXBcpxrbjrschCimmleNsQ_5Cotf0gl"
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_oXBcpxrbjrschCimmleNsQ_5Cotf0gl",
+    "SUPABASE_DEV_URL": "https://bwkxagtngoczvdvjieoe.supabase.co",
+    "SUPABASE_DEV_PUBLISHABLE_KEY": "sb_publishable_oHxyih2iiIURotklCDI0Fg_wrGQaX57"
 
 }
