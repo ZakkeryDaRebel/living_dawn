@@ -10,5 +10,6 @@
 | 11/23 | Before class setting up of the project and chatting with AI, in class discussions and planning                 | 1     |
 | 12/1  | Set up Supabase, Verel, Resend, and getting the website set up with example information and format             | 2.5   |
 | 12/2  | Set up supabase sql tables, Google OAuth, Resend email, Supabase RLS for customers, coaches, & admins, & tests | 5.5   |
+| 12/4  | started at 9                                                                                                   | ?     |
 
 ## Total: 12 hr 0 min / 30 hr
