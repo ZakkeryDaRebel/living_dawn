@@ -187,8 +187,9 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
 
       {tab === 'services' && <div className="manager-layout">
         <div className="manager-list-panel"><div className="manager-panel-heading"><h2>Services</h2><button className="text-button" type="button" onClick={startNewService}>＋ New service</button></div>
+          <p className="manager-help">Showing all services for this coach. Only active services marked for public listing appear on What we offer and the calendar.</p>
           {data.services.length ? data.services.map((service) => <button className={editingServiceId === service.id ? 'manager-list-item selected' : 'manager-list-item'} key={service.id} type="button" onClick={() => beginServiceEdit(service)}>
-            <span><strong>{service.name}</strong><small>{service.service_type === 'group_class' ? 'Group class' : 'Appointment'} · {service.is_active ? 'Active' : 'Inactive'}</small></span><span className="item-arrow">→</span>
+            <span><strong>{service.name}</strong><small>{service.service_type === 'group_class' ? 'Group class' : 'Appointment'} · {!service.is_active ? 'Inactive · hidden publicly' : service.is_published ? 'Publicly listed' : 'Draft · hidden publicly'}</small></span><span className="item-arrow">→</span>
           </button>) : <p className="manager-empty">No services yet. Create your first service.</p>}
         </div>
         <form className="manager-form" onSubmit={saveService}>
@@ -215,7 +216,7 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
             <label>Add photos<input key={serviceImageInputKey} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => setServiceImageFiles(Array.from(event.target.files ?? []))} /></label>
             {serviceImageFiles.length > 0 && <p className="manager-help">{serviceImageFiles.length} new photo{serviceImageFiles.length === 1 ? '' : 's'} selected. Photos upload when you save.</p>}
           </section>
-          <div className="manager-checkboxes"><label><input type="checkbox" checked={serviceDraft.published} onChange={(event) => setServiceDraft({ ...serviceDraft, published: event.target.checked })} /> Published on the public calendar</label><label><input type="checkbox" checked={serviceDraft.active} onChange={(event) => setServiceDraft({ ...serviceDraft, active: event.target.checked })} /> Available for booking</label></div>
+          <div className="manager-checkboxes"><label><input type="checkbox" checked={serviceDraft.published} onChange={(event) => setServiceDraft({ ...serviceDraft, published: event.target.checked })} /> List on What we offer and the public calendar</label><label><input type="checkbox" checked={serviceDraft.active} onChange={(event) => setServiceDraft({ ...serviceDraft, active: event.target.checked })} /> Active and available for booking</label></div>
           <div className="manager-form-actions"><button className="button button-dark" type="submit" disabled={busy || !coachId}>{editingServiceId ? 'Save changes' : 'Create service'}</button>{editingServiceId && <button className="text-button" type="button" onClick={startNewService}>Cancel edit</button>}</div>
         </form>
       </div>}
