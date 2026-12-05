@@ -15,8 +15,11 @@ import type {
   WeeklyAvailability,
 } from './types'
 
-const supabaseUrl = publicConfig.SUPABASE_URL.replace(/\/$/, '')
-const publishableKey = publicConfig.SUPABASE_PUBLISHABLE_KEY
+// Vercel injects these public values at build time. Preview deployments can
+// therefore point at the development Supabase project while Production keeps
+// using its own values. The JSON config remains the local/default fallback.
+const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? publicConfig.SUPABASE_URL).replace(/\/$/, '')
+const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? publicConfig.SUPABASE_PUBLISHABLE_KEY
 
 const defaultClient = createClient(supabaseUrl, publishableKey, {
   auth: {
