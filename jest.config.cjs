@@ -2,6 +2,7 @@ module.exports = {
   testEnvironment: 'node',
   testMatch: ['<rootDir>/tests/**/*.test.ts', '<rootDir>/tests/**/*.test.tsx'],
   transform: {
+    '^.+/src/model/SupabaseService\\.ts$': '<rootDir>/tests/jest.transformer.cjs',
     '^.+\\.[tj]sx?$': ['@swc/jest', {
       jsc: {
         parser: { syntax: 'typescript', tsx: true },

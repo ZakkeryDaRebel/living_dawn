@@ -45,6 +45,21 @@ describe('ServicePresenter', () => {
     verify(view.showError('Sign in to book.')).once()
     verify(view.showBookingState(null)).once()
   })
+
+  it('reserves a session successfully, confirms it, and refreshes the calendar', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<ServicePageView>()
+    when(backend.reserveSession('session-1', 0, 'cash')).thenResolve()
+    when(backend.getServices()).thenResolve([serviceFixture])
+
+    await new ServicePresenter(instance(view), { create: () => instance(backend) }).book('session-1')
+
+    verify(backend.reserveSession('session-1', 0, 'cash')).once()
+    verify(backend.getServices()).once()
+    verify(view.showNotice('Your spot is reserved. Payment can be arranged with your coach.')).once()
+    verify(view.showServices(deepEqual([serviceFixture]))).once()
+    verify(view.showBookingState(null)).once()
+  })
 })
 
 describe('InformationPresenter', () => {
@@ -54,6 +69,9 @@ describe('InformationPresenter', () => {
     when(backend.getPublishedPodcasts()).thenResolve([{
       id: 'episode-1', title: 'Rest and reset', description: 'Small steps toward rest.',
       audio_url: 'https://example.test/rest.mp3', published_at: '2030-01-01T00:00:00Z', duration_seconds: 1250,
+    }, {
+      id: 'episode-2', title: 'A short pause', description: null,
+      audio_url: 'https://example.test/pause.mp3', published_at: '2030-01-02T00:00:00Z', duration_seconds: null,
     }])
 
     await new InformationPresenter(instance(view), 'podcasts', { create: () => instance(backend) }).load()
@@ -62,7 +80,10 @@ describe('InformationPresenter', () => {
     verify(view.showPage(deepEqual({
       eyebrow: 'Listen in', title: 'The Living Dawn podcast',
       intro: 'Conversations and short reflections for a more grounded, connected approach to health.',
-      items: [{ title: 'Rest and reset', description: 'Small steps toward rest.', href: 'https://example.test/rest.mp3', label: '21 min · Listen' }],
+      items: [
+        { title: 'Rest and reset', description: 'Small steps toward rest.', href: 'https://example.test/rest.mp3', label: '21 min · Listen' },
+        { title: 'A short pause', description: 'Listen to the latest from Living Dawn.', href: 'https://example.test/pause.mp3', label: 'Listen to episode' },
+      ],
     }))).once()
   })
 
@@ -84,6 +105,50 @@ describe('InformationPresenter', () => {
       title: 'Public Coach',
       description: 'NBC-HWC · Specialties: movement, sleep · Movement and rest.',
     })
+  })
+
+  it('uses the fallback when profiles have no optional details or no coach rows', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<InformationPageView>()
+    when(backend.getActiveCoaches()).thenResolve([{
+      profile_id: 'coach-minimal', full_name: 'New Coach', bio: null, credentials: null, specialties: [],
+    }])
+    await new InformationPresenter(instance(view), 'about', { create: () => instance(backend) }).load()
+    const [withCoach] = capture(view.showPage).last()
+    expect(withCoach.items).toContainEqual({ title: 'New Coach', description: 'Health coach at Living Dawn.' })
+
+    const emptyBackend = mock<SupabaseService>()
+    const emptyView = mock<InformationPageView>()
+    when(emptyBackend.getActiveCoaches()).thenResolve([])
+    await new InformationPresenter(instance(emptyView), 'about', { create: () => instance(emptyBackend) }).load()
+    const [withoutCoaches] = capture(emptyView.showPage).last()
+    expect(withoutCoaches.items).toContainEqual({ title: 'Meet your coaches', description: 'Coach profiles will appear here when they are published.' })
+  })
+
+  it('uses the page template when public content is empty or the page key is unknown', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<InformationPageView>()
+    when(backend.getPublishedPodcasts()).thenResolve([])
+    await new InformationPresenter(instance(view), 'podcasts', { create: () => instance(backend) }).load()
+    const [emptyPodcastPage] = capture(view.showPage).last()
+    expect(emptyPodcastPage.items).toEqual([])
+
+    const unknownView = mock<InformationPageView>()
+    await new InformationPresenter(instance(unknownView), 'unexpected-page', { create: () => instance(backend) }).load()
+    const [fallbackPage] = capture(unknownView.showPage).last()
+    expect(fallbackPage.title).toBe('Wellness with room for real life')
+    expect(fallbackPage.items).toHaveLength(3)
+  })
+
+  it('shows the podcast template and error when the catalog request fails', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<InformationPageView>()
+    when(backend.getPublishedPodcasts()).thenReject(new Error('Podcast catalog offline'))
+    await new InformationPresenter(instance(view), 'podcasts', { create: () => instance(backend) }).load()
+    verify(view.showError('Podcast catalog offline')).once()
+    verify(view.showPage(anything())).once()
+    const [page] = capture(view.showPage).last()
+    expect(page.items).toEqual([])
   })
 })
 

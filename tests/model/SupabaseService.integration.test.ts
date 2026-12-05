@@ -1,8 +1,9 @@
 import { createClient } from '@supabase/supabase-js'
-import { SupabaseService } from '../../src/model/SupabaseService'
+import publicConfig from '../../config.public.json'
+import { SupabaseService, SupabaseServiceFactory } from '../../src/model/SupabaseService'
 
 function serviceWithFetch(fetchMock: typeof fetch): SupabaseService {
-  const client = createClient('https://living-dawn-test.supabase.co', 'test-publishable-key', {
+  const client = createClient(publicConfig.SUPABASE_DEV_URL, publicConfig.SUPABASE_DEV_PUBLISHABLE_KEY, {
     global: { fetch: fetchMock },
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   })
@@ -10,6 +11,16 @@ function serviceWithFetch(fetchMock: typeof fetch): SupabaseService {
 }
 
 describe('SupabaseService integration', () => {
+  it('factory creates independent service instances', () => {
+    const factory = new SupabaseServiceFactory()
+    const first = factory.create()
+    const second = factory.create()
+
+    expect(first).toBeInstanceOf(SupabaseService)
+    expect(second).toBeInstanceOf(SupabaseService)
+    expect(first).not.toBe(second)
+  })
+
   it('queries published services and open future sessions, then groups sessions by service', async () => {
     const requests: URL[] = []
     const fetchMock: typeof fetch = async (input) => {
@@ -29,6 +40,7 @@ describe('SupabaseService integration', () => {
     const result = await serviceWithFetch(fetchMock).getServices()
 
     expect(requests).toHaveLength(2)
+    expect(requests.every((url) => url.hostname === new URL(publicConfig.SUPABASE_DEV_URL).hostname)).toBe(true)
     const serviceRequest = requests.find((url) => url.pathname.endsWith('/services'))!
     const sessionRequest = requests.find((url) => url.pathname.endsWith('/sessions'))!
     expect(serviceRequest.searchParams.get('is_published')).toBe('eq.true')
