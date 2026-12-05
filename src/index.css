@@ -2,19 +2,24 @@
 
 :root {
   font-family: 'DM Sans', 'Segoe UI', sans-serif;
-  color: #243c34;
-  background: #f8f7f2;
+  color: var(--ink);
+  background: var(--cream);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --ink: #243c34;
-  --muted: #68756d;
-  --cream: #f8f7f2;
-  --paper: #fffefa;
-  --sage: #dbe6da;
-  --sage-deep: #496c5c;
-  --sun: #e9a977;
-  --line: #e4e5dc;
+  --dusky-blue: #7895B2;
+  --dawn-peach: #F6B28F;
+  --soft-blush: #F8C7B0;
+  --cream: #FFF4E9;
+  --muted-sage: #A8B49F;
+  --deep-blue: #425C73;
+  --ink: var(--deep-blue);
+  --muted: #62788A;
+  --paper: #FFFAF5;
+  --sage: var(--muted-sage);
+  --sage-deep: #718A83;
+  --sun: var(--dawn-peach);
+  --line: #D9E0E3;
 }
 * { box-sizing: border-box; }
 html { min-width: 360px; scroll-behavior: smooth; }
@@ -22,4 +27,4 @@ body { margin: 0; min-width: 360px; min-height: 100vh; }
 button, input { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 a { color: inherit; }
-::selection { color: var(--ink); background: #ead1b4; }
+::selection { color: var(--deep-blue); background: var(--soft-blush); }
