@@ -7,7 +7,15 @@ import { Presenter, type View } from './Presenter'
 export type InformationBackend = ServicePort<SupabaseService, 'getPublishedPodcasts' | 'getActiveCoaches'>
 
 export type InformationItem = { title: string; description: string; href?: string; label?: string }
-export type InformationPageData = { eyebrow: string; title: string; intro: string; items: InformationItem[] }
+export type InformationCoach = {
+  id: string
+  name: string
+  bio: string
+  imageUrl?: string
+  credentials: string | null
+  specialties: string[]
+}
+export type InformationPageData = { eyebrow: string; title: string; intro: string; items: InformationItem[]; coaches?: InformationCoach[] }
 
 export interface InformationPageView extends View {
   showPage(page: InformationPageData): void
@@ -41,6 +49,7 @@ const pages: Record<string, InformationPageData> = {
       { title: 'Meet your coaches', description: 'Coach details will appear here as profiles are published.' },
       { title: 'Our promise', description: 'You deserve support that feels collaborative, inclusive, and grounded in your own definition of health.' },
     ],
+    coaches: [],
   },
 }
 
@@ -79,6 +88,18 @@ export class InformationPresenter extends Presenter<InformationPageView, Informa
           title: coach.full_name,
           description: [coach.credentials, coach.specialties.length ? `Specialties: ${coach.specialties.join(', ')}` : null, coach.bio]
             .filter(Boolean).join(' · ') || 'Health coach at Living Dawn.',
+        }))
+        page.coaches = coaches.map((coach) => ({
+          id: coach.profile_id,
+          name: coach.full_name,
+          imageUrl: coach.profile_image_url?.trim() || undefined,
+          credentials: coach.credentials,
+          specialties: coach.specialties ?? [],
+          bio: coach.bio?.trim() || (coach.specialties.length
+            ? `With a focus on ${coach.specialties.join(', ')}, ${coach.full_name} enjoys helping clients find steady, realistic ways to support their well-being.`
+            : coach.credentials
+              ? `${coach.full_name} brings ${coach.credentials} and a thoughtful, practical approach to health coaching.`
+              : 'A health coach at Living Dawn who believes small, steady steps can make room for meaningful change.'),
         }))
         page.items = [
           ...page.items.filter((item) => item.title !== 'Meet your coaches'),

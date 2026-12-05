@@ -170,7 +170,7 @@ export class SupabaseService extends Service {
   async getActiveCoaches(): Promise<CoachProfile[]> {
     if (!this.isConfigured()) return []
     const { data, error } = await this.supabase.from('public_coaches')
-      .select('profile_id,full_name,bio,credentials,specialties').order('full_name')
+      .select('profile_id,full_name,bio,credentials,specialties,profile_image_url').order('full_name')
     if (error) throw error
     return data as CoachProfile[]
   }

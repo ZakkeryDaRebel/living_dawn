@@ -60,6 +60,7 @@ export type CoachProfile = {
   bio: string | null
   credentials: string | null
   specialties: string[]
+  profile_image_url?: string | null
 }
 
 export type WeeklyAvailability = {
