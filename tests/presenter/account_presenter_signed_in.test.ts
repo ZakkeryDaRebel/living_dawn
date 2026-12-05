@@ -82,4 +82,41 @@ describe('AccountPresenter for signed-in account flows', () => {
     verify(view.showBookings(deepEqual([sampleBooking]))).once()
     expect(unsubscribe).toHaveBeenCalledTimes(1)
   })
+
+  it('cancels a booking, reloads the account list, and clears the in-progress state', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<AccountPageView>()
+    when(backend.cancelMyBooking('booking-1')).thenResolve()
+    when(backend.getCurrentUserEmail()).thenResolve('customer@livingdawn.test')
+    when(backend.getMyBookings()).thenResolve([sampleBooking])
+
+    await new AccountPresenter(instance(view), { create: () => instance(backend) }).cancelBooking('booking-1')
+
+    verify(backend.cancelMyBooking('booking-1')).once()
+    verify(backend.getMyBookings()).once()
+    verify(view.showCancellingBooking('booking-1')).once()
+    verify(view.showCancellingBooking(null)).once()
+    verify(view.showMessage('Your booking has been cancelled.')).once()
+  })
+
+  it('deletes a confirmed account and reports Edge Function errors without signing out', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<AccountPageView>()
+    const confirmation = 'I agree to delete my account customer@livingdawn.test'
+    when(backend.deleteMyAccount(confirmation)).thenResolve()
+    await new AccountPresenter(instance(view), { create: () => instance(backend) }).deleteAccount(confirmation)
+    verify(view.showDeletingAccount(true)).once()
+    verify(view.showDeletingAccount(false)).once()
+    verify(view.showEmail(null)).once()
+    verify(view.showBookings(deepEqual([]))).once()
+    verify(view.showMessage('Your account has been deleted.')).once()
+
+    const failingBackend = mock<SupabaseService>()
+    const failingView = mock<AccountPageView>()
+    when(failingBackend.deleteMyAccount(confirmation)).thenReject(new Error('The deletion confirmation did not match.'))
+    await new AccountPresenter(instance(failingView), { create: () => instance(failingBackend) }).deleteAccount(confirmation)
+    verify(failingView.showError('The deletion confirmation did not match.')).once()
+    verify(failingView.showEmail(null)).never()
+    verify(failingView.showDeletingAccount(false)).once()
+  })
 })

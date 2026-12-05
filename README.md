@@ -22,11 +22,12 @@ For my System Design, I still need to figure out if I want to use Firebase or no
 - `src/component/userInfo/` provides `useUserInfo`, `useUserInfoActions`, and `useSupabaseConnection` through a shared provider. Supabase Auth remains the session source of truth; the hook does not duplicate tokens into app-managed storage.
 - `src/presenter/` contains page presenters and view interfaces. Presenters do not import React; they share the generic `Presenter<V, S>` base class for view/service storage and failure reporting.
 - `src/model/` contains the abstract service parent, Supabase service and its factory, and shared application types.
-- `supabase/migrations/` contains the PostgreSQL schema, row-level security policies, capacity validation, and booking RPC.
+- `supabase/migrations/` contains the PostgreSQL schema, row-level security policies, capacity validation, booking RPCs, and account data-retention behavior.
+- `supabase/functions/delete-account/` contains the authenticated Edge Function that verifies the signed-in user and confirmation phrase before deleting a customer account.
 
 Presenters receive a typed service factory so unit tests can supply mocked service instances. `ManagementPresenter` validates and normalizes Coach Studio form input before sending typed values to the model.
 
-The app reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the root `config.public.json`. Until those values are set, the calendar displays a sample schedule. Apply the migration in the Supabase SQL editor or with the Supabase CLI before using signup and booking. Do not put a Supabase secret or service-role key in the browser app.
+The app reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the root `config.public.json`. Until those values are set, the calendar displays a sample schedule. Apply the migrations in the Supabase SQL editor or with the Supabase CLI before using signup and booking. Do not put a Supabase secret or service-role key in the browser app.
 
 ## Tests
 
@@ -39,6 +40,18 @@ The app reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the root `confi
 The Supabase integration tests use a local mocked HTTP response, and the browser tests intercept Supabase REST calls; neither writes to the live project or sends authentication emails.
 
 The development Preview suite is separate from the mocked local browser suite. It reads only the development and test-account credentials from the invoking shell; do not commit passwords or paste them into source files.
+
+## Booking cancellation and account deletion
+
+Customers can cancel their own upcoming `pending_payment` or `confirmed` bookings from My account. The `cancel_my_booking` database function checks ownership, status, and session start time, then cancels unpaid payment attempts. Completed payments are not automatically refunded.
+
+To enable the account actions in a Supabase project:
+
+1. Apply `20261203000000_account_booking_actions.sql` after the initial schema and Coach Studio migrations. Apply it to both development and production projects.
+2. Deploy `supabase/functions/delete-account/` to each project with the Supabase CLI, for example `supabase functions deploy delete-account --project-ref <project-ref>`.
+3. The Edge Function requires Supabase's built-in publishable and secret key environment variables. It uses the secret key only inside the function, verifies the caller's JWT and exact confirmation phrase, and rejects coach/admin accounts so managed services cannot be orphaned.
+
+Account deletion removes the Auth user, profile, and newsletter subscription for that email. Future bookings are canceled, booking and payment records are retained with the customer identity detached, and any completed payment still needs to be handled with the coach. The confirmation must be exactly `I agree to delete my account <signed-in email>`; the final button stays disabled until it matches, and the user can cancel before confirming.
 
 ## Account authentication setup
 

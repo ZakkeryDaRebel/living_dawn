@@ -2,8 +2,14 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { defaultAccountPresenterFactory, type AccountPresenterFactory } from '../presenter/AccountPresenter'
 import type { Booking } from '../model/types'
 import { useSupabaseConnection } from './userInfo/UserInfoHooks'
+import { deleteAccountPhrase } from '../../supabase/functions/_shared/deleteAccountConfirmation'
 
 type AuthMode = 'sign-in' | 'sign-up' | 'magic-link' | 'forgot-password'
+
+function isCancellable(booking: Booking): boolean {
+  return (booking.status === 'pending_payment' || booking.status === 'confirmed')
+    && Boolean(booking.session && new Date(booking.session.starts_at).getTime() > Date.now())
+}
 
 export function AccountPage({ presenterFactory = defaultAccountPresenterFactory }: { presenterFactory?: AccountPresenterFactory } = {}) {
   const isSupabaseConfigured = useSupabaseConnection()
@@ -18,13 +24,25 @@ export function AccountPage({ presenterFactory = defaultAccountPresenterFactory 
   const [formEmail, setFormEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null)
+  const [deletionOpen, setDeletionOpen] = useState(false)
+  const [deletionConfirmation, setDeletionConfirmation] = useState('')
+  const [deletingAccount, setDeletingAccount] = useState(false)
   const presenter = useMemo(() => presenterFactory({
-    showEmail: setEmail,
+    showEmail: (nextEmail) => {
+      setEmail(nextEmail)
+      if (!nextEmail) {
+        setDeletionOpen(false)
+        setDeletionConfirmation('')
+      }
+    },
     showBookings: setBookings,
     showLoading: setLoading,
     showMessage: setMessage,
     showError: setError,
     showPasswordResetForm: setPasswordReset,
+    showCancellingBooking: setCancellingBookingId,
+    showDeletingAccount: setDeletingAccount,
   }), [presenterFactory])
 
   useEffect(() => presenter.initialize(), [presenter])
@@ -73,9 +91,22 @@ export function AccountPage({ presenterFactory = defaultAccountPresenterFactory 
         <div className="account-heading"><div><p className="service-type">SIGNED IN AS</p><h2>{email}</h2></div><button className="text-button" type="button" onClick={() => void presenter.signOut()}>Sign out</button></div>
         <h3 className="subheading">Your bookings</h3>
         {loading ? <p className="loading-state">Loading your bookings…</p> : bookings.length ? <div className="booking-list">{bookings.map((booking) => <article className="booking-row" key={booking.id}>
-          <div><p className="service-type">{booking.status.replaceAll('_', ' ')}</p><h3>{booking.session?.service?.name ?? 'Session'}</h3><p>{booking.session ? new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(booking.session.starts_at)) : 'Time to be confirmed'}</p></div>
+          <div><p className="service-type">{booking.status.replaceAll('_', ' ')}</p><h3>{booking.session?.service?.name ?? 'Session'}</h3><p>{booking.session ? new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(booking.session.starts_at)) : 'Time to be confirmed'}</p>
+            {isCancellable(booking) && <button className="text-button danger-link" type="button" disabled={cancellingBookingId === booking.id || deletingAccount} onClick={() => void presenter.cancelBooking(booking.id)}>{cancellingBookingId === booking.id ? 'Cancelling…' : 'Cancel booking'}</button>}
+          </div>
           <strong>{new Intl.NumberFormat('en-US', { style: 'currency', currency: booking.currency }).format(booking.total_cents / 100)}</strong>
         </article>)}</div> : <div className="empty-state compact"><h3>No bookings yet.</h3><p>When you’re ready, we’ll save your spot here.</p><a className="text-link" href="#services">Browse the calendar →</a></div>}
+        <div className="account-danger-zone">
+          {!deletionOpen ? <button className="text-button danger-link" type="button" disabled={deletingAccount} onClick={() => { setDeletionConfirmation(''); setDeletionOpen(true) }}>Delete account</button> : <div className="account-delete-panel">
+            <h3>Delete your account</h3>
+            <p>This permanently deletes your login and profile, anonymizes booking records, and cancels future bookings. Completed payments are not refunded automatically.</p>
+            <label>Type exactly: <strong>{deleteAccountPhrase} {email}</strong><input aria-label="Account deletion confirmation" value={deletionConfirmation} onChange={(event) => setDeletionConfirmation(event.target.value)} /></label>
+            <div className="account-delete-actions">
+              <button className="button button-dark" type="button" disabled={deletingAccount || deletionConfirmation !== `${deleteAccountPhrase} ${email}`} onClick={() => { setError(''); setMessage(''); void presenter.deleteAccount(deletionConfirmation) }}>{deletingAccount ? 'Deleting account…' : 'Confirm delete account'}</button>
+              <button className="text-button" type="button" disabled={deletingAccount} onClick={() => { setDeletionOpen(false); setDeletionConfirmation('') }}>Cancel deletion</button>
+            </div>
+          </div>}
+        </div>
       </div> : <div className="auth-card">
         {mode === 'sign-in' || mode === 'sign-up' ? <div className="auth-tabs">
           <button className={mode === 'sign-in' ? 'auth-tab active' : 'auth-tab'} onClick={() => selectMode('sign-in')} type="button">Sign in</button>

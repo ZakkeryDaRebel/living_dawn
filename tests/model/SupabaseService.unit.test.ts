@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js'
 import { SupabaseService } from '../../src/model/SupabaseService'
 
 type QueryResult = { data?: unknown; error?: unknown }
@@ -8,6 +8,7 @@ function makeService(options: {
   results?: Record<string, QueryResult>
   auth?: Record<string, jest.Mock>
   rpcResult?: QueryResult
+  functionResult?: QueryResult
 } = {}) {
   const calls: Array<{ table: string; method: string; args: unknown[] }> = []
   const queryResult = (table: string) => options.results?.[table] ?? { data: [], error: null }
@@ -42,6 +43,9 @@ function makeService(options: {
       return builder
     }),
     rpc: jest.fn().mockImplementation(() => Promise.resolve(options.rpcResult ?? { data: [], error: null })),
+    functions: {
+      invoke: jest.fn().mockResolvedValue(options.functionResult ?? { data: { message: 'Account deleted.' }, error: null }),
+    },
   }
   return { service: new SupabaseService(client as unknown as SupabaseClient), client, calls }
 }
@@ -206,5 +210,29 @@ describe('SupabaseService unit behavior', () => {
     })
     const rpcError = makeService({ auth: { getSession: jest.fn().mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null }) }, rpcResult: { data: null, error: new Error('booking failed') } })
     await expect(rpcError.service.reserveSession('session-1')).rejects.toThrow('booking failed')
+  })
+
+  it('cancels bookings through the owner-checked RPC and deletes accounts through the Edge Function', async () => {
+    const { service, client } = makeService()
+    await service.cancelMyBooking('booking-1')
+    expect(client.rpc).toHaveBeenCalledWith('cancel_my_booking', { requested_booking_id: 'booking-1' })
+    await service.deleteMyAccount('I agree to delete my account customer.talia@livingdawn.test')
+    expect(client.functions.invoke).toHaveBeenCalledWith('delete-account', {
+      body: { confirmation: 'I agree to delete my account customer.talia@livingdawn.test' },
+    })
+    expect(client.auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+
+    const cancellationFailure = makeService({ rpcResult: { data: null, error: new Error('booking unavailable') } })
+    await expect(cancellationFailure.service.cancelMyBooking('booking-1')).rejects.toThrow('booking unavailable')
+    const deletionFailure = makeService({ functionResult: { data: null, error: new Error('confirmation failed') } })
+    await expect(deletionFailure.service.deleteMyAccount('wrong confirmation')).rejects.toThrow('confirmation failed')
+    expect(deletionFailure.client.auth.signOut).not.toHaveBeenCalled()
+    const edgeResponseFailure = makeService({ functionResult: {
+      data: null,
+      error: new FunctionsHttpError({
+        json: jest.fn().mockResolvedValue({ error: 'Coach accounts must be transferred first.' }),
+      } as unknown as Response),
+    } })
+    await expect(edgeResponseFailure.service.deleteMyAccount('confirmation')).rejects.toThrow('Coach accounts must be transferred first.')
   })
 })

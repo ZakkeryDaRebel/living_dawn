@@ -115,6 +115,15 @@ h1, .section-heading h2, .information-card h2 { font-family: 'Playfair Display',
 .booking-row h3 { font-size: 18px; }
 .booking-row p:last-child { color: #7d8980; font-size: 11px; margin: 0; }
 .booking-row > strong { color: var(--ink); font-size: 13px; white-space: nowrap; }
+.account-danger-zone { margin-top: 28px; padding-top: 20px; border-top: 1px solid #e8d9d4; }
+.account-delete-panel { padding: 18px; border: 1px solid #e8d9d4; border-radius: 10px; background: #fff9f6; }
+.account-delete-panel h3 { margin: 0 0 8px; color: var(--ink); font-family: 'Playfair Display', Georgia, serif; font-size: 20px; font-weight: 500; }
+.account-delete-panel p { color: #6f625d; font-size: 13px; line-height: 1.6; }
+.account-delete-panel label { display: grid; gap: 8px; color: var(--ink); font-size: 12px; }
+.account-delete-panel label strong { font-weight: 600; }
+.account-delete-panel input { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fffefa; font: inherit; }
+.account-delete-actions { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+.account-delete-actions .button:disabled { cursor: not-allowed; opacity: .55; }
 .empty-state.compact { border: 0; padding: 31px 8px 12px; }
 .empty-state.compact .text-link { display: inline-block; margin-top: 17px; }
 .management-page { background: #f8f7f2; }

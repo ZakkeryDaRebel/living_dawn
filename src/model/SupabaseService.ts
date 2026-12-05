@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { createClient, FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js'
 import publicConfig from '../../config.public.json'
 import { getDemoServices } from './DemoCatalog'
 import { Service } from './Service'
@@ -139,6 +139,22 @@ export class SupabaseService extends Service {
       .order('created_at', { ascending: false })
     if (error) throw error
     return data as unknown as Booking[]
+  }
+
+  async cancelMyBooking(bookingId: string): Promise<void> {
+    const { error } = await this.supabase.rpc('cancel_my_booking', { requested_booking_id: bookingId })
+    if (error) throw error
+  }
+
+  async deleteMyAccount(confirmation: string): Promise<void> {
+    const { error } = await this.supabase.functions.invoke('delete-account', { body: { confirmation } })
+    if (error instanceof FunctionsHttpError) {
+      const response = await error.context.json().catch(() => null) as { error?: string } | null
+      throw new Error(response?.error ?? 'Account deletion could not be completed.')
+    }
+    if (error) throw error
+    // The Edge Function has deleted the user; clear the local PKCE session too.
+    await this.supabase.auth.signOut({ scope: 'local' })
   }
 
   async getPublishedPodcasts(): Promise<PodcastEpisode[]> {

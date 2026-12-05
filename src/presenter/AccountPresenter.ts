@@ -6,8 +6,8 @@ import type { Booking } from '../model/types'
 import { Presenter, type View } from './Presenter'
 
 export type AccountBackend = ServicePort<SupabaseService,
-  'onAuthStateChange' | 'getCurrentUserEmail' | 'getMyBookings' | 'signIn' | 'signUp' |
-  'signInWithGoogle' | 'sendMagicLink' | 'sendPasswordReset' | 'updatePassword' | 'signOut'>
+  'onAuthStateChange' | 'getCurrentUserEmail' | 'getMyBookings' | 'cancelMyBooking' | 'deleteMyAccount' |
+  'signIn' | 'signUp' | 'signInWithGoogle' | 'sendMagicLink' | 'sendPasswordReset' | 'updatePassword' | 'signOut'>
 
 export interface AccountPageView extends View {
   showEmail(email: string | null): void
@@ -15,6 +15,8 @@ export interface AccountPageView extends View {
   showLoading(loading: boolean): void
   showMessage(message: string): void
   showPasswordResetForm(show: boolean): void
+  showCancellingBooking(bookingId: string | null): void
+  showDeletingAccount(deleting: boolean): void
 }
 
 export class AccountPresenter extends Presenter<AccountPageView, AccountBackend> {
@@ -104,6 +106,25 @@ export class AccountPresenter extends Presenter<AccountPageView, AccountBackend>
       this.view.showPasswordResetForm(false)
       this.view.showMessage('Your password has been updated.')
     }, undefined, 'your password update')
+  }
+
+  async cancelBooking(bookingId: string): Promise<void> {
+    this.view.showCancellingBooking(bookingId)
+    await this.doFailureReportingOperation(async () => {
+      await this.service.cancelMyBooking(bookingId)
+      await this.load()
+      this.view.showMessage('Your booking has been cancelled.')
+    }, () => this.view.showCancellingBooking(null), 'your booking cancellation')
+  }
+
+  async deleteAccount(confirmation: string): Promise<void> {
+    this.view.showDeletingAccount(true)
+    await this.doFailureReportingOperation(async () => {
+      await this.service.deleteMyAccount(confirmation)
+      this.view.showEmail(null)
+      this.view.showBookings([])
+      this.view.showMessage('Your account has been deleted.')
+    }, () => this.view.showDeletingAccount(false), 'your account deletion')
   }
 
   async signOut(): Promise<void> {
