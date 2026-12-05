@@ -18,7 +18,7 @@ function formatMoney(cents: number, currency: string): string {
 
 function ServiceOfferingCard({ service }: { service: ServiceListing }) {
   const category = serviceCategories.find((item) => item.value === service.category)?.label ?? 'Other'
-  return <article className="information-card service-offering-card" key={service.id}>
+  return <article className="information-card service-offering-card">
     <ServicePhotoCarousel photos={service.photos} serviceName={service.name} />
     <div className="service-offering-copy">
       <p className="service-type">{category} · {service.service_type === 'group_class' ? 'Group class' : 'One-on-one'}</p>

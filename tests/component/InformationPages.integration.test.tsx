@@ -1,9 +1,10 @@
 /** @jest-environment jsdom */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { instance, mock, verify, when } from 'ts-mockito'
-import { AboutPage, BlogPage, PodcastPage } from '../../src/component/InformationPages'
+import { AboutPage, BlogPage, PodcastPage, WhatWeOfferPage } from '../../src/component/InformationPages'
 import type { SupabaseService } from '../../src/model/SupabaseService'
 import { InformationPresenter } from '../../src/presenter/InformationPresenter'
+import { serviceFixture } from '../fixtures/serviceFixture'
 
 describe('public information pages for an anonymous visitor', () => {
   it('renders the journal without asking for signed-in data', async () => {
@@ -27,6 +28,27 @@ describe('public information pages for an anonymous visitor', () => {
     expect(await screen.findByRole('heading', { name: 'The Living Dawn podcast' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Rest for real life' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /10 min · Listen/ })).toHaveAttribute('href', 'https://example.test/rest.mp3')
+  })
+
+  it('renders available service details and photos on What we offer', async () => {
+    const backend = mock<SupabaseService>()
+    when(backend.getServices()).thenResolve([{
+      ...serviceFixture,
+      photos: [
+        { path: 'yoga-1/first.png', url: 'https://images.example.test/yoga-1.png' },
+        { path: 'yoga-1/second.png', url: 'https://images.example.test/yoga-2.png' },
+      ],
+    }])
+    render(<WhatWeOfferPage presenterFactory={(view, pageKey) => new InformationPresenter(view, pageKey, { create: () => instance(backend) })} />)
+
+    expect(await screen.findByRole('heading', { name: 'Ways to work together' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Slow Flow Yoga' })).toBeInTheDocument()
+    expect(screen.getByText('An all-levels class for a grounded start.')).toBeInTheDocument()
+    expect(screen.getByText('60 minutes')).toBeInTheDocument()
+    expect(screen.getByText('$18.00 / person')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Slow Flow Yoga, photo 1 of 2' })).toHaveAttribute('src', 'https://images.example.test/yoga-1.png')
+    fireEvent.click(screen.getByRole('button', { name: 'Next Slow Flow Yoga photo' }))
+    expect(screen.getByRole('img', { name: 'Slow Flow Yoga, photo 2 of 2' })).toHaveAttribute('src', 'https://images.example.test/yoga-2.png')
   })
 
   it('renders public coach profiles on the about page', async () => {

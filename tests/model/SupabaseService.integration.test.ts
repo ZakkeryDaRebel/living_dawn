@@ -28,8 +28,8 @@ describe('SupabaseService integration', () => {
       requests.push(url)
       if (url.pathname.endsWith('/services')) {
         return new Response(JSON.stringify([
-          { id: 'service-a', coach_id: 'coach-a', name: 'A Class', short_description: 'Description', service_type: 'group_class', base_price_cents: 2000, currency: 'USD', appointment_duration_minutes: null },
-          { id: 'service-b', coach_id: 'coach-b', name: 'B Session', short_description: null, service_type: 'appointment', base_price_cents: 6500, currency: 'USD', appointment_duration_minutes: 60 },
+          { id: 'service-a', coach_id: 'coach-a', name: 'A Class', short_description: 'Description', service_type: 'group_class', category: 'yoga_movement', base_price_cents: 2000, currency: 'USD', duration_minutes: 60, service_image_paths: [] },
+          { id: 'service-b', coach_id: 'coach-b', name: 'B Session', short_description: null, service_type: 'appointment', category: 'health_coaching', base_price_cents: 6500, currency: 'USD', duration_minutes: 60, service_image_paths: [] },
         ]), { status: 200, headers: { 'content-type': 'application/json' } })
       }
       return new Response(JSON.stringify([

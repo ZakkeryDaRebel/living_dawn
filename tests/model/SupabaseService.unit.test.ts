@@ -6,6 +6,7 @@ type QueryResult = { data?: unknown; error?: unknown }
 
 function makeService(options: {
   results?: Record<string, QueryResult>
+  singles?: Record<string, QueryResult>
   auth?: Record<string, jest.Mock>
   rpcResult?: QueryResult
   functionResult?: QueryResult
@@ -30,19 +31,29 @@ function makeService(options: {
     },
     from: jest.fn((table: string) => {
       const result = queryResult(table)
+      let selection = ''
       const builder: Record<string, unknown> = {}
       for (const method of ['select', 'eq', 'order', 'gte', 'not', 'lte', 'in', 'insert', 'update', 'delete']) {
         builder[method] = (...args: unknown[]) => {
           calls.push({ table, method, args })
+          if (method === 'select') selection = String(args[0] ?? '')
           return builder
         }
       }
       builder.maybeSingle = jest.fn(() => Promise.resolve(result))
+      builder.single = jest.fn(() => Promise.resolve(options.singles?.[selection] ?? { data: { id: 'created-service' }, error: null }))
       builder.then = (resolve: (value: QueryResult) => unknown, reject?: (reason: unknown) => unknown) =>
         Promise.resolve(result).then(resolve, reject)
       return builder
     }),
     rpc: jest.fn().mockImplementation(() => Promise.resolve(options.rpcResult ?? { data: [], error: null })),
+    storage: {
+      from: jest.fn((bucket: string) => ({
+        getPublicUrl: jest.fn((path: string) => ({ data: { publicUrl: `https://storage.example.test/${bucket}/${path}` } })),
+        upload: jest.fn().mockResolvedValue({ error: null }),
+        remove: jest.fn().mockResolvedValue({ error: null }),
+      })),
+    },
     functions: {
       invoke: jest.fn().mockResolvedValue(options.functionResult ?? { data: { message: 'Account deleted.' }, error: null }),
     },
@@ -119,14 +130,18 @@ describe('SupabaseService unit behavior', () => {
   })
 
   it('loads public catalogs, handles empty configurations, and surfaces query errors', async () => {
-    const serviceRows = [{ id: 's1', coach_id: 'c1', name: 'Yoga', short_description: null, service_type: 'group_class', base_price_cents: 1000, currency: 'USD', appointment_duration_minutes: null }]
+    const serviceRows = [{ id: 's1', coach_id: 'c1', name: 'Yoga', short_description: null, service_type: 'group_class', category: 'yoga_movement', base_price_cents: 1000, currency: 'USD', duration_minutes: 60, service_image_paths: ['s1/yoga.png'] }]
     const sessionRows = [{ id: 'session-1', service_id: 's1', starts_at: '2030-01-01T10:00:00Z', ends_at: '2030-01-01T11:00:00Z', location: null, capacity: 8, status: 'open' }]
     const { service, calls } = makeService({ results: {
       services: { data: serviceRows }, sessions: { data: sessionRows },
       podcast_episodes: { data: [{ id: 'p1', title: 'Episode', description: null, audio_url: 'https://example.test/audio', published_at: '2030-01-01T00:00:00Z', duration_seconds: null }] },
       public_coaches: { data: [{ profile_id: 'c1', full_name: 'Coach', bio: null, credentials: null, specialties: [], profile_image_url: 'https://images.example.test/coach.jpg' }] },
     } })
-    expect((await service.getServices())[0].sessions).toEqual(sessionRows)
+    const publicService = (await service.getServices())[0]
+    expect(publicService.sessions).toEqual(sessionRows)
+    expect(publicService.category).toBe('yoga_movement')
+    expect(publicService.duration_minutes).toBe(60)
+    expect(publicService.photos).toEqual([{ path: 's1/yoga.png', url: 'https://storage.example.test/service-images/s1/yoga.png' }])
     expect((await service.getPublishedPodcasts())[0].title).toBe('Episode')
     const coaches = await service.getActiveCoaches()
     expect(coaches[0].full_name).toBe('Coach')
@@ -188,7 +203,7 @@ describe('SupabaseService unit behavior', () => {
 
   it('writes and removes all management records and skips empty override inserts', async () => {
     const { service, calls } = makeService()
-    await service.createManagedService('coach-1', { name: 'Yoga', short_description: null, service_type: 'group_class', base_price_cents: 1000, currency: 'USD', appointment_duration_minutes: null, is_published: true, is_active: true })
+    await expect(service.createManagedService('coach-1', { name: 'Yoga', short_description: null, service_type: 'group_class', category: 'yoga_movement', base_price_cents: 1000, currency: 'USD', duration_minutes: 60, is_published: true, is_active: true })).resolves.toBe('created-service')
     await service.updateManagedService('s1', { name: 'Updated' })
     await service.createManagedSession({ service_id: 's1', starts_at: '2030-01-01T10:00:00Z', ends_at: '2030-01-01T11:00:00Z', location: null, capacity: 8 })
     await service.updateManagedSession('session-1', { status: 'cancelled' })

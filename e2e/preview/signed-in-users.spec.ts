@@ -63,14 +63,15 @@ test('customer can reserve a seeded future session and then find it in their acc
   const existingCount = await existingRows.count()
 
   // The development seed provides two yoga sessions and starts Talia with one
-  // booking. Repeated runs reuse the resulting booking instead of duplicating it.
+  // booking. Select the other highlighted date before reserving it.
   if (existingCount === 1) {
     await openVerifiedPreview(page)
-    const serviceCard = page.locator('.service-card').filter({
-      has: page.getByRole('heading', { name: serviceName, exact: true }),
-    })
-    await expect(serviceCard).toBeVisible()
-    await serviceCard.getByRole('button', { name: /reserve a spot/i }).nth(1).click()
+    const availableDates = page.locator('.calendar-day.available')
+    await expect(availableDates).toHaveCount(2)
+    await availableDates.nth(1).click()
+    const sessionRow = page.locator('.calendar-session-row').filter({ hasText: serviceName })
+    await expect(sessionRow).toBeVisible()
+    await sessionRow.getByRole('button', { name: /reserve a spot/i }).click()
     await expect(page.getByRole('status')).toContainText('Your spot is reserved.')
   }
 
@@ -100,6 +101,9 @@ test('coach can access Coach Studio while unpublished services stay hidden from 
   try {
     const anonymousPage = await anonymousContext.newPage()
     await openVerifiedPreview(anonymousPage)
+    await expect(anonymousPage.getByText(serviceName, { exact: true })).toBeVisible()
+    await expect(anonymousPage.getByText('Restorative Breathwork', { exact: true })).toHaveCount(0)
+    await anonymousPage.goto('/#offerings')
     await expect(anonymousPage.getByRole('heading', { name: serviceName })).toBeVisible()
     await expect(anonymousPage.getByRole('heading', { name: 'Restorative Breathwork' })).toHaveCount(0)
   } finally {

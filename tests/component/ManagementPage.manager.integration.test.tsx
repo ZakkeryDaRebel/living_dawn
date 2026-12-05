@@ -7,11 +7,11 @@ import type { ManagementPageView, ManagementPresenter } from '../../src/presente
 
 const service: ServiceListing = {
   id: 'service-1', coach_id: 'coach-1', name: 'Slow Flow Yoga', short_description: 'Gentle movement',
-  service_type: 'group_class', base_price_cents: 2500, currency: 'USD', appointment_duration_minutes: null,
+  service_type: 'group_class', category: 'yoga_movement', base_price_cents: 2500, currency: 'USD', duration_minutes: 60, photos: [],
   is_published: true, is_active: true, sessions: [],
 }
 const appointment: ServiceListing = {
-  ...service, id: 'service-2', name: 'Health Coaching', service_type: 'appointment', appointment_duration_minutes: 60,
+  ...service, id: 'service-2', name: 'Health Coaching', service_type: 'appointment', category: 'health_coaching', duration_minutes: 60,
 }
 const session: Session = {
   id: 'session-1', service_id: service.id, starts_at: '2030-05-10T16:00:00.000Z', ends_at: '2030-05-10T17:00:00.000Z',
@@ -33,7 +33,7 @@ const coachAccess: ManagerAccess = { userId: 'coach-1', coachId: 'coach-1', isCo
 
 function renderManager(access = coachAccess) {
   const actions = {
-    initialize: jest.fn(), selectCoach: jest.fn(), createService: jest.fn().mockResolvedValue(true), updateService: jest.fn().mockResolvedValue(true),
+    initialize: jest.fn(), selectCoach: jest.fn(), createService: jest.fn().mockResolvedValue(true), createServiceWithId: jest.fn().mockResolvedValue('service-new'), validateServiceImages: jest.fn().mockReturnValue(true), uploadServiceImages: jest.fn().mockResolvedValue(true), deleteServiceImage: jest.fn().mockResolvedValue(true), updateService: jest.fn().mockResolvedValue(true),
     createSession: jest.fn(), updateSession: jest.fn(), createWeeklyAvailability: jest.fn(), updateWeeklyAvailability: jest.fn(),
     deleteWeeklyAvailability: jest.fn(), createOverrides: jest.fn(), deleteOverride: jest.fn(),
   }
@@ -49,7 +49,7 @@ function renderManager(access = coachAccess) {
 }
 
 describe('ManagementPage coach and admin workflows', () => {
-  it('creates and edits services, including appointment-only controls and cancellation', async () => {
+  it('creates and edits services with a general duration and public visibility controls', async () => {
     const user = userEvent.setup()
     const { actions } = renderManager()
 
@@ -59,11 +59,11 @@ describe('ManagementPage coach and admin workflows', () => {
     await user.type(screen.getByLabelText('Service name'), 'Morning Yoga')
     await user.type(screen.getByLabelText('Price (USD)'), '35')
     await user.selectOptions(screen.getByLabelText('Type'), 'appointment')
-    expect(screen.getByLabelText('Appointment length')).toBeInTheDocument()
-    await user.selectOptions(screen.getByLabelText('Appointment length'), '30')
-    await user.click(screen.getByLabelText('Published on the public calendar'))
+    await user.clear(screen.getByLabelText('Duration (minutes)'))
+    await user.type(screen.getByLabelText('Duration (minutes)'), '30')
+    await user.click(screen.getByLabelText('List on What we offer and the public calendar'))
     await user.click(screen.getByRole('button', { name: 'Create service' }))
-    expect(actions.createService).toHaveBeenCalledWith(expect.objectContaining({
+    expect(actions.createServiceWithId).toHaveBeenCalledWith(expect.objectContaining({
       name: 'Morning Yoga', price: '35', type: 'appointment', duration: '30', published: true,
     }))
 

@@ -6,9 +6,11 @@ export const serviceFixture: ServiceListing = {
   name: 'Slow Flow Yoga',
   short_description: 'An all-levels class for a grounded start.',
   service_type: 'group_class',
+  category: 'yoga_movement',
   base_price_cents: 1800,
   currency: 'USD',
-  appointment_duration_minutes: null,
+  duration_minutes: 60,
+  photos: [],
   sessions: [{
     id: 'session-1',
     service_id: 'yoga-1',

@@ -82,7 +82,7 @@ describe('ManagementPresenter for a visitor without manager access', () => {
     when(backend.getManagerAccess()).thenResolve(anonymousAccess)
     const presenter = new ManagementPresenter(instance(view), { create: () => instance(backend) })
     const form: ServiceFormInput = {
-      name: 'Gentle Yoga', description: 'A slow practice.', type: 'group_class',
+      name: 'Gentle Yoga', description: 'A slow practice.', type: 'group_class', category: 'yoga_movement',
       price: '18.50', duration: '60', published: true, active: true,
     }
 
@@ -131,10 +131,10 @@ describe('ManagementPresenter for a visitor without manager access', () => {
     const presenter = new ManagementPresenter(instance(view), { create: () => instance(backend) })
 
     const emptyName = await presenter.createService({
-      name: '  ', description: '', type: 'group_class', price: '10', duration: '60', published: false, active: true,
+      name: '  ', description: '', type: 'group_class', category: 'other', price: '10', duration: '60', published: false, active: true,
     })
     const negativePrice = await presenter.createService({
-      name: 'Yoga', description: '', type: 'group_class', price: '-1', duration: '60', published: false, active: true,
+      name: 'Yoga', description: '', type: 'group_class', category: 'other', price: '-1', duration: '60', published: false, active: true,
     })
 
     expect(emptyName).toBe(false)
@@ -166,13 +166,13 @@ describe('ManagementPresenter for an assigned coach', () => {
     const access = { userId: 'coach-1', coachId: 'coach-1', isCoach: true, isAdmin: false }
     when(backend.getManagerAccess()).thenResolve(access)
     when(backend.getManagerDashboard('coach-1')).thenResolve(emptyManagerDashboard)
-    when(backend.createManagedService('coach-1', anything())).thenResolve()
+    when(backend.createManagedService('coach-1', anything())).thenResolve('service-created')
 
     const presenter = new ManagementPresenter(instance(view), { create: () => instance(backend) })
     await presenter.load()
     const saved = await presenter.createService({
       name: '  Grounded Yoga  ', description: '  A gentle weekly practice. ',
-      type: 'group_class', price: '18', duration: '60', published: true, active: true,
+      type: 'group_class', category: 'yoga_movement', price: '18', duration: '60', published: true, active: true,
     })
 
     expect(saved).toBe(true)
@@ -180,9 +180,10 @@ describe('ManagementPresenter for an assigned coach', () => {
       name: 'Grounded Yoga',
       short_description: 'A gentle weekly practice.',
       service_type: 'group_class',
+      category: 'yoga_movement',
       base_price_cents: 1800,
       currency: 'USD',
-      appointment_duration_minutes: null,
+      duration_minutes: 60,
       is_published: true,
       is_active: true,
     }))).once()
@@ -195,7 +196,7 @@ describe('ManagementPresenter for an assigned coach', () => {
     const view = mock<ManagementPageView>()
     const presenter = new ManagementPresenter(instance(view), { create: () => instance(backend) })
     const service = (overrides: Partial<ServiceFormInput> = {}): ServiceFormInput => ({
-      name: 'Yoga', description: '', type: 'group_class', price: '10', duration: '60', published: false, active: true, ...overrides,
+      name: 'Yoga', description: '', type: 'group_class', category: 'other', price: '10', duration: '60', published: false, active: true, ...overrides,
     })
     const session = (overrides: Partial<SessionFormInput> = {}): SessionFormInput => ({
       serviceId: 'service-1', startsAt: '2030-05-10T10:00', endsAt: '2030-05-10T11:00',
@@ -211,7 +212,7 @@ describe('ManagementPresenter for an assigned coach', () => {
 
     await presenter.createService(service({ type: 'invalid' as ServiceFormInput['type'] }))
     await presenter.createService(service({ price: 'not-a-price' }))
-    await presenter.createService(service({ type: 'appointment', duration: '45' }))
+    await presenter.createService(service({ type: 'appointment', duration: '50' }))
     await presenter.createSession(session({ serviceId: ' ' }))
     await presenter.createSession(session({ startsAt: 'invalid-date' }))
     await presenter.createSession(session({ capacity: '1.5' }))
@@ -231,7 +232,7 @@ describe('ManagementPresenter for an assigned coach', () => {
 
     for (const message of [
       'Choose a valid service type.', 'Enter a valid non-negative service price.',
-      'Choose a 30 or 60 minute appointment length.', 'Choose a service before adding a session.',
+      'Choose a duration from 15 to 240 minutes in 15 minute increments.', 'Choose a service before adding a session.',
       'Enter a valid start and end time. The end must be later than the start.',
       'Session capacity must be a positive whole number.',
       'Enter a valid non-negative session price, or leave it blank to use the service price.',

@@ -75,8 +75,6 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
 .notice-banner { background: #EAF0E8; color: #506D61; }
 .notice-banner a, .error-banner a { margin-left: 8px; font-weight: 700; }
 .error-banner { background: #FBE2D6; color: #814F48; }
-.service-list { display: grid; gap: 17px; }
-.service-card { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--paper); }
 .service-photo-carousel { position: relative; height: clamp(210px, 30vw, 360px); overflow: hidden; background: #DCE4E8; }
 .service-photo-carousel > img { display: block; width: 100%; height: 100%; object-fit: cover; cursor: pointer; }
 .carousel-arrow { position: absolute; top: 50%; display: grid; place-items: center; width: 38px; height: 38px; transform: translateY(-50%); border: 1px solid rgba(255,255,255,.7); border-radius: 50%; color: var(--deep-blue); background: rgba(255,244,233,.88); font-size: 27px; line-height: 1; cursor: pointer; }
@@ -85,21 +83,8 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
 .carousel-dots { position: absolute; bottom: 14px; left: 50%; display: flex; gap: 7px; transform: translateX(-50%); padding: 7px 10px; border-radius: 99px; background: rgba(66,92,115,.55); }
 .carousel-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.65); cursor: pointer; }
 .carousel-dots button.active { background: #FFF4E9; transform: scale(1.25); }
-.service-card-intro { display: grid; grid-template-columns: 43px 1fr auto; align-items: start; gap: 17px; padding: 25px 26px 21px; }
-.service-symbol { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--soft-blush); color: var(--deep-blue); font-size: 21px; }
 .service-type { color: #526F88; font-size: 9px; letter-spacing: 1.6px; text-transform: uppercase; font-weight: 700; margin: 0 0 7px; }
-.service-card h3, .booking-row h3 { color: var(--ink); font-family: 'Playfair Display', Georgia, serif; font-size: 21px; font-weight: 500; margin: 0 0 5px; }
-.service-description { color: var(--muted); font-size: 12px; line-height: 1.65; max-width: 550px; }
-.service-price { font-size: 16px; color: var(--ink); text-align: right; white-space: nowrap; }
-.service-price small { display: block; color: #718493; font-size: 10px; margin-top: 4px; }
-.session-list { padding: 0 26px; }
-.session-row { display: grid; grid-template-columns: 85px 1fr auto; align-items: center; gap: 18px; border-top: 1px solid var(--line); padding: 15px 0; }
-.session-date { display: flex; flex-direction: column; gap: 3px; color: var(--ink); font-size: 12px; }
-.session-date strong, .session-time strong { font-weight: 600; }
-.session-date span, .session-time span { color: #718493; font-size: 11px; }
-.session-time { display: flex; flex-direction: column; gap: 3px; color: var(--ink); font-size: 12px; }
-.session-row .button { font-size: 11px; }
-.no-sessions { border-top: 1px solid var(--line); color: #718493; font-size: 12px; padding: 17px 0; margin: 0; }
+.booking-row h3 { color: var(--ink); font-family: 'Playfair Display', Georgia, serif; font-size: 21px; font-weight: 500; margin: 0 0 5px; }
 .loading-state { padding: 24px 0; color: #62788A; font-size: 13px; }
 .empty-state { text-align: center; border: 1px dashed #C6D1D7; border-radius: 12px; padding: 48px 24px; color: var(--muted); }
 .empty-state h3 { color: var(--ink); font: 500 21px 'Playfair Display', Georgia, serif; margin: 0 0 8px; }
@@ -287,14 +272,6 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
   .month-calendar { padding: 19px 15px; }
   .calendar-session-row { grid-template-columns: 1fr; gap: 8px; }
   .calendar-session-row .button { justify-self: stretch; }
-  .service-card-intro { grid-template-columns: 38px 1fr; gap: 12px; padding: 20px 18px 16px; }
-  .service-symbol { width: 36px; height: 36px; }
-  .service-price { grid-column: 2; text-align: left; margin-top: -4px; font-size: 14px; }
-  .service-price small { display: inline; margin-left: 4px; }
-  .session-list { padding: 0 18px; }
-  .session-row { grid-template-columns: 50px 1fr; gap: 10px; padding: 14px 0; }
-  .session-row .button { grid-column: 1 / -1; justify-self: stretch; }
-  .session-time span { line-height: 1.4; }
   .quote-band { padding: 60px 25px; }
   .page-intro { margin-bottom: 32px; }
   .information-grid { grid-template-columns: 1fr; }

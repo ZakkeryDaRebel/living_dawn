@@ -80,12 +80,25 @@ describe('InformationPresenter', () => {
     verify(view.showPage(deepEqual({
       eyebrow: 'Listen in', title: 'The Living Dawn podcast',
       intro: 'Conversations and short reflections for a more grounded, connected approach to health.',
-      coaches: [],
+      coaches: [], services: [],
       items: [
         { title: 'Rest and reset', description: 'Small steps toward rest.', href: 'https://example.test/rest.mp3', label: '21 min · Listen' },
         { title: 'A short pause', description: 'Listen to the latest from Living Dawn.', href: 'https://example.test/pause.mp3', label: 'Listen to episode' },
       ],
     }))).once()
+  })
+
+  it('loads available services for the What we offer page', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<InformationPageView>()
+    when(backend.getServices()).thenResolve([serviceFixture])
+
+    await new InformationPresenter(instance(view), 'offerings', { create: () => instance(backend) }).load()
+
+    verify(backend.getServices()).once()
+    const [page] = capture(view.showPage).last()
+    expect(page.services).toEqual([serviceFixture])
+    expect(page.items).toEqual([])
   })
 
   it('adds published coach profiles to the public about page', async () => {

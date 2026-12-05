@@ -35,9 +35,10 @@ function MonthCalendar({
     ...Array.from({ length: daysInMonth }, (_, index) => new Date(month.getFullYear(), month.getMonth(), index + 1)),
   ]
   while (cells.length % 7 !== 0) cells.push(null)
+  const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(month)
 
-  return <section className="month-calendar" aria-label={new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(month)}>
-    <h3>{new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(month)}</h3>
+  return <section className="month-calendar" aria-label={monthLabel}>
+    <h3>{monthLabel}</h3>
     <div className="calendar-weekdays" aria-hidden="true">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <span key={day}>{day}</span>)}</div>
     <div className="calendar-days">
       {cells.map((date, index) => {

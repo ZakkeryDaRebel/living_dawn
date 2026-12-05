@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
       await route.fulfill({ json: [{
         id: 'e2e-yoga', coach_id: 'coach-1', name: 'Slow Flow Yoga',
         short_description: 'A gentle class for a grounded start.', service_type: 'group_class',
-        base_price_cents: 1800, currency: 'USD', appointment_duration_minutes: null,
+        category: 'yoga_movement', base_price_cents: 1800, currency: 'USD', duration_minutes: 60, service_image_paths: [],
       }] })
     } else if (url.pathname.endsWith('/sessions')) {
       const start = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
@@ -26,7 +26,9 @@ test.beforeEach(async ({ page }) => {
 test('anonymous visitor can browse the public calendar and cannot see Coach Studio', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Find a time that feels right.' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Slow Flow Yoga' })).toBeVisible()
+  await expect(page.locator('.month-calendar')).toHaveCount(2)
+  await expect(page.getByText('Slow Flow Yoga')).toBeVisible()
+  await expect(page.getByText('The Sunroom')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Coach Studio' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'My account' })).toBeVisible()
 })
