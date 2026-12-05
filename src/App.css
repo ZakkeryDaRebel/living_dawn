@@ -45,6 +45,30 @@ h1, .section-heading h2, .information-card h2 { font-family: 'Playfair Display',
 .section-heading .eyebrow { margin-bottom: 12px; }
 .section-heading h2 { font-size: clamp(32px, 4vw, 45px); letter-spacing: -1px; line-height: 1.12; margin: 0; }
 .section-heading > p { max-width: 335px; margin: 0 0 4px; font-size: 13px; color: var(--muted); line-height: 1.8; }
+.month-calendar-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.month-calendar { padding: 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.month-calendar h3 { margin: 0 0 18px; color: var(--ink); font: 500 22px 'Playfair Display', Georgia, serif; }
+.calendar-weekdays, .calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
+.calendar-weekdays { margin-bottom: 7px; color: #718493; font-size: 10px; }
+.calendar-days { row-gap: 5px; }
+.calendar-day { position: relative; display: grid; place-items: center; justify-self: center; width: 38px; height: 38px; padding: 0; border: 1px solid transparent; border-radius: 50%; color: #96A2A8; background: transparent; font: 12px 'DM Sans', sans-serif; }
+button.calendar-day { cursor: default; }
+button.calendar-day.available { color: var(--deep-blue); background: #EDF1EA; cursor: pointer; font-weight: 700; }
+button.calendar-day.available:hover { border-color: var(--dusky-blue); }
+button.calendar-day.selected { border-color: var(--deep-blue); color: var(--cream); background: var(--deep-blue); }
+.calendar-day i, .calendar-key i { width: 5px; height: 5px; border-radius: 50%; background: var(--dawn-peach); }
+.calendar-day i { position: absolute; bottom: 4px; }
+.calendar-day.selected i { background: var(--dawn-peach); }
+.calendar-key { display: flex; align-items: center; gap: 7px; margin: 16px 0 0; color: #718493; font-size: 10px; }
+.selected-date-sessions { margin-top: 30px; }
+.selected-date-heading { margin-bottom: 14px; }
+.selected-date-heading .eyebrow { margin-bottom: 6px; }
+.selected-date-heading h3 { margin: 0; color: var(--ink); font: 500 27px 'Playfair Display', Georgia, serif; }
+.calendar-session-list { display: grid; gap: 10px; }
+.calendar-session-row { display: grid; grid-template-columns: minmax(150px, .8fr) 1fr auto; align-items: center; gap: 18px; padding: 16px 19px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); }
+.calendar-session-time { display: grid; gap: 4px; color: var(--ink); font-size: 12px; }
+.calendar-session-time span { color: #718493; font-size: 11px; }
+.calendar-session-row > p { margin: 0; color: var(--muted); font-size: 11px; }
 .payment-note { color: #718493; font-size: 10px; margin: -18px 0 22px; }
 .demo-banner, .notice-banner, .error-banner { border-radius: 9px; padding: 13px 16px; margin: 0 0 18px; font-size: 12px; line-height: 1.6; }
 .demo-banner { background: #E5EBEF; color: var(--deep-blue); }
@@ -97,6 +121,15 @@ h1, .section-heading h2, .information-card h2 { font-family: 'Playfair Display',
 .card-index { display: block; color: #526F88; font-size: 10px; letter-spacing: 1px; margin-bottom: 34px; }
 .information-card h2 { font-size: 22px; line-height: 1.2; margin: 0 0 12px; }
 .information-card p { font-size: 12px; line-height: 1.75; color: var(--muted); margin: 0 0 14px; }
+.service-offering-card { min-height: 0; padding: 0; overflow: hidden; }
+.service-offering-card .service-photo-carousel { height: 225px; }
+.service-offering-copy { padding: 22px 23px 23px; }
+.service-offering-copy .service-type { margin-bottom: 9px; }
+.service-offering-copy h2 { margin-bottom: 10px; }
+.service-offering-copy > p:not(.service-type) { margin-bottom: 18px; }
+.service-offering-details { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 13px; border-top: 1px solid var(--line); color: var(--deep-blue); font-size: 11px; }
+.service-offering-details strong { font-size: 13px; font-weight: 700; }
+.service-offering-grid { align-items: start; }
 .coming-soon { color: #718493; font-size: 10px; letter-spacing: .5px; }
 .company-info > .subheading { margin: 0 0 17px; font-size: 25px; }
 .coach-divider { display: flex; align-items: center; gap: 18px; margin: 49px 0 26px; }
@@ -250,6 +283,10 @@ h1, .section-heading h2, .information-card h2 { font-family: 'Playfair Display',
   .section-heading { display: block; margin-bottom: 25px; }
   .section-heading > p { margin-top: 16px; font-size: 12px; }
   .section-heading h2 { font-size: 36px; }
+  .month-calendar-grid { grid-template-columns: 1fr; }
+  .month-calendar { padding: 19px 15px; }
+  .calendar-session-row { grid-template-columns: 1fr; gap: 8px; }
+  .calendar-session-row .button { justify-self: stretch; }
   .service-card-intro { grid-template-columns: 38px 1fr; gap: 12px; padding: 20px 18px 16px; }
   .service-symbol { width: 36px; height: 36px; }
   .service-price { grid-column: 2; text-align: left; margin-top: -4px; font-size: 14px; }
@@ -261,6 +298,7 @@ h1, .section-heading h2, .information-card h2 { font-family: 'Playfair Display',
   .quote-band { padding: 60px 25px; }
   .page-intro { margin-bottom: 32px; }
   .information-grid { grid-template-columns: 1fr; }
+  .service-offering-card .service-photo-carousel { height: 210px; }
   .information-card { min-height: 0; }
   .coach-profile-grid { grid-template-columns: 1fr; }
   .coach-profile-card { grid-template-columns: 96px minmax(0, 1fr); gap: 15px; padding: 15px; }

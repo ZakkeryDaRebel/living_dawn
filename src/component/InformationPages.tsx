@@ -1,13 +1,33 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { ServiceListing } from '../model/types'
+import { serviceCategories } from '../model/types'
 import {
   defaultInformationPresenterFactory,
   type InformationItem,
   type InformationPageData,
   type InformationPresenterFactory,
 } from '../presenter/InformationPresenter'
+import { ServicePhotoCarousel } from './ServicePhotoCarousel'
 
 type InformationPageProps = { presenterFactory?: InformationPresenterFactory }
 const logoFallback = '/Living%20Dawn%20Logo.png'
+
+function formatMoney(cents: number, currency: string): string {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(cents / 100)
+}
+
+function ServiceOfferingCard({ service }: { service: ServiceListing }) {
+  const category = serviceCategories.find((item) => item.value === service.category)?.label ?? 'Other'
+  return <article className="information-card service-offering-card" key={service.id}>
+    <ServicePhotoCarousel photos={service.photos} serviceName={service.name} />
+    <div className="service-offering-copy">
+      <p className="service-type">{category} · {service.service_type === 'group_class' ? 'Group class' : 'One-on-one'}</p>
+      <h2>{service.name}</h2>
+      <p>{service.short_description || 'More details about this service are coming soon.'}</p>
+      <div className="service-offering-details"><span>{service.duration_minutes} minutes</span><strong>{formatMoney(service.base_price_cents, service.currency)}{service.service_type === 'group_class' ? ' / person' : ''}</strong></div>
+    </div>
+  </article>
+}
 
 function InformationItemCard({ item, index, pageKey }: { item: InformationItem; index: number; pageKey: string }) {
   return <article className="information-card">
@@ -18,10 +38,15 @@ function InformationItemCard({ item, index, pageKey }: { item: InformationItem; 
 }
 
 function InformationPage({ pageKey, presenterFactory = defaultInformationPresenterFactory }: { pageKey: string } & InformationPageProps) {
-  const [page, setPage] = useState<InformationPageData>({ eyebrow: '', title: '', intro: '', items: [], coaches: [] })
+  const [page, setPage] = useState<InformationPageData>({ eyebrow: '', title: '', intro: '', items: [], coaches: [], services: [] })
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
   const presenter = useMemo(() => presenterFactory({ showPage: setPage, showError: setError }, pageKey), [pageKey, presenterFactory])
-  useEffect(() => { void presenter.load() }, [presenter])
+  useEffect(() => {
+    let mounted = true
+    void presenter.load().finally(() => { if (mounted) setLoading(false) })
+    return () => { mounted = false }
+  }, [presenter])
   return <section className="inner-page information-page">
     <div className="page-intro"><p className="eyebrow">{page.eyebrow}</p><h1>{page.title}</h1><p>{page.intro}</p></div>
     {error && <p className="error-banner" role="alert">{error}</p>}
@@ -40,8 +65,8 @@ function InformationPage({ pageKey, presenterFactory = defaultInformationPresent
           {coach.specialties.length > 0 && <ul className="coach-specialties">{coach.specialties.map((specialty) => <li key={specialty}>{specialty}</li>)}</ul>}
         </div>
       </article>)}</div> : <div className="empty-state compact"><h3>Coach profiles are coming soon.</h3><p>Check back soon to meet the people behind Living Dawn.</p></div>}
-    </> : page.items.length === 0 ? <div className="empty-state compact"><h3>{pageKey === 'podcasts' ? 'New episodes are on their way.' : 'New writing is on its way.'}</h3><p>Check back soon for more from Living Dawn.</p></div> : <div className="information-grid">{page.items.map((item, index) => <InformationItemCard key={item.title} item={item} index={index} pageKey={pageKey} />)}</div>}
-    <a className="button button-dark page-cta" href="#services">See what’s coming up <span aria-hidden="true">↗</span></a>
+    </> : pageKey === 'offerings' ? loading ? <p className="loading-state">Loading available services…</p> : page.services.length ? <div className="information-grid service-offering-grid">{page.services.map((service) => <ServiceOfferingCard key={service.id} service={service} />)}</div> : <div className="empty-state compact"><h3>No services are listed right now.</h3><p>Check the calendar for upcoming sessions, or come back soon.</p></div> : page.items.length === 0 ? <div className="empty-state compact"><h3>{pageKey === 'podcasts' ? 'New episodes are on their way.' : 'New writing is on its way.'}</h3><p>Check back soon for more from Living Dawn.</p></div> : <div className="information-grid">{page.items.map((item, index) => <InformationItemCard key={item.title} item={item} index={index} pageKey={pageKey} />)}</div>}
+    <a className="button button-dark page-cta" href="#services">{pageKey === 'offerings' ? 'Browse session calendar' : 'See what’s coming up'} <span aria-hidden="true">↗</span></a>
   </section>
 }
 

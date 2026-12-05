@@ -2,9 +2,10 @@ import { supabaseServiceFactory } from '../model/SupabaseService'
 import type { ServicePort } from '../model/Service'
 import type { ServiceFactory } from '../model/ServiceFactory'
 import type { SupabaseService } from '../model/SupabaseService'
+import type { ServiceListing } from '../model/types'
 import { Presenter, type View } from './Presenter'
 
-export type InformationBackend = ServicePort<SupabaseService, 'getPublishedPodcasts' | 'getActiveCoaches'>
+export type InformationBackend = ServicePort<SupabaseService, 'getPublishedPodcasts' | 'getActiveCoaches' | 'getServices'>
 
 export type InformationItem = { title: string; description: string; href?: string; label?: string }
 export type InformationCoach = {
@@ -15,7 +16,7 @@ export type InformationCoach = {
   credentials: string | null
   specialties: string[]
 }
-export type InformationPageData = { eyebrow: string; title: string; intro: string; items: InformationItem[]; coaches: InformationCoach[] }
+export type InformationPageData = { eyebrow: string; title: string; intro: string; items: InformationItem[]; coaches: InformationCoach[]; services: ServiceListing[] }
 
 export interface InformationPageView extends View {
   showPage(page: InformationPageData): void
@@ -25,22 +26,18 @@ const pages: Record<string, InformationPageData> = {
   blog: {
     eyebrow: 'Notes for your everyday', title: 'The Living Dawn journal',
     intro: 'Thoughtful reads on movement, nourishment, rest, and making small changes that last.',
-    items: [], coaches: [],
+    items: [], coaches: [], services: [],
   },
   podcasts: {
     eyebrow: 'Listen in', title: 'The Living Dawn podcast',
     intro: 'Conversations and short reflections for a more grounded, connected approach to health.',
-    items: [], coaches: [],
+    items: [], coaches: [], services: [],
   },
   offerings: {
     eyebrow: 'Find your next step', title: 'Ways to work together',
     intro: 'Every offering is designed to meet you where you are, with practical support and room to grow at your own pace.',
-    items: [
-      { title: 'Health coaching', description: 'One-on-one conversations help you name what matters, explore what gets in the way, and build realistic habits around your goals.' },
-      { title: 'Yoga classes', description: 'Accessible, welcoming movement classes that help you reconnect with your body, breath, and sense of steadiness.' },
-      { title: 'Workshops & gatherings', description: 'Small-group experiences bring people together to learn, practice, and make wellness feel less like something you do alone.' },
-    ],
-    coaches: [],
+    items: [],
+    coaches: [], services: [],
   },
   about: {
     eyebrow: 'A little about us', title: 'Wellness with room for real life',
@@ -49,7 +46,7 @@ const pages: Record<string, InformationPageData> = {
       { title: 'Our approach', description: 'We focus on your strengths and priorities. Together, we find practical next steps that fit the life you have.' },
       { title: 'Our promise', description: 'You deserve support that feels collaborative, inclusive, and grounded in your own definition of health.' },
     ],
-    coaches: [],
+    coaches: [], services: [],
   },
 }
 
@@ -67,7 +64,13 @@ export class InformationPresenter extends Presenter<InformationPageView, Informa
 
   async load(): Promise<void> {
     const template = pages[this.pageKey] ?? pages.about
-    const page = { ...template, items: [...template.items], coaches: [...template.coaches] }
+    const page = { ...template, items: [...template.items], coaches: [...template.coaches], services: [...template.services] }
+    if (this.pageKey === 'offerings') {
+      const services = await this.doFailureReportingOperation(
+        () => this.service.getServices(), undefined, 'available services',
+      )
+      if (services) page.services = services
+    }
     if (this.pageKey === 'podcasts') {
       const episodes = await this.doFailureReportingOperation(
         () => this.service.getPublishedPodcasts(), undefined, 'podcast episodes',
