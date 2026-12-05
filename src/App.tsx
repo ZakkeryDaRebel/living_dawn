@@ -50,7 +50,9 @@ function App() {
         {page === 'manage' && <ManagementPage />}
       </main>
       <footer className="site-footer">
-        <a className="wordmark" href="#services">living dawn<span>.</span></a>
+        <a className="brand-logo-link footer-brand-logo" href="#services" aria-label="Living Dawn home">
+          <img className="brand-logo" src="/Living%20Dawn%20Logo.png" alt="Living Dawn" />
+        </a>
         <p>Small, steady steps toward feeling more like yourself.</p>
         <span>© {new Date().getFullYear()} Living Dawn</span>
       </footer>
