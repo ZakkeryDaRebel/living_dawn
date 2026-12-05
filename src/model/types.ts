@@ -9,15 +9,29 @@ export type Session = {
   status: 'open' | 'cancelled' | 'completed'
 }
 
+export const serviceCategories = [
+  { value: 'yoga_movement', label: 'Yoga & movement' },
+  { value: 'health_coaching', label: 'Health coaching' },
+  { value: 'workshops', label: 'Workshops & groups' },
+  { value: 'nutrition_wellness', label: 'Nutrition & wellness' },
+  { value: 'other', label: 'Other' },
+] as const
+
+export type ServiceCategory = typeof serviceCategories[number]['value']
+
+export type ServicePhoto = { path: string; url: string }
+
 export type ServiceListing = {
   id: string
   coach_id: string
   name: string
   short_description: string | null
   service_type: 'group_class' | 'appointment'
+  category: ServiceCategory
   base_price_cents: number
   currency: string
-  appointment_duration_minutes: number | null
+  duration_minutes: number
+  photos: ServicePhoto[]
   is_published?: boolean
   is_active?: boolean
   sessions: Session[]

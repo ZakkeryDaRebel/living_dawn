@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { defaultServicePresenterFactory, type ServicePresenterFactory } from '../presenter/ServicePresenter'
 import type { ServiceListing } from '../model/types'
+import { serviceCategories } from '../model/types'
+import { ServicePhotoCarousel } from './ServicePhotoCarousel'
 import { useSupabaseConnection } from './userInfo/UserInfoHooks'
 
 function formatDate(value: string, options: Intl.DateTimeFormatOptions): string {
@@ -60,14 +62,15 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
         ) : (
           <div className="service-list">
             {services.map((service) => <article className="service-card" key={service.id}>
+              <ServicePhotoCarousel photos={service.photos} serviceName={service.name} />
               <div className="service-card-intro">
                 <div className="service-symbol">{service.service_type === 'group_class' ? '✳' : '◌'}</div>
                 <div>
-                  <p className="service-type">{service.service_type === 'group_class' ? 'Group class' : 'One-on-one'}</p>
+                  <p className="service-type">{serviceCategories.find((category) => category.value === service.category)?.label ?? 'Other'} · {service.service_type === 'group_class' ? 'Group class' : 'One-on-one'}</p>
                   <h3>{service.name}</h3>
                   <p className="service-description">{service.short_description}</p>
                 </div>
-                <div className="service-price">{money(service.base_price_cents, service.currency)}<small>{service.service_type === 'group_class' ? ' / person' : ` / ${service.appointment_duration_minutes ?? 60} min`}</small></div>
+                <div className="service-price">{money(service.base_price_cents, service.currency)}<small>{service.service_type === 'group_class' ? ` / person · ${service.duration_minutes} min` : ` / ${service.duration_minutes} min`}</small></div>
               </div>
               <div className="session-list">
                 {service.sessions.length ? service.sessions.map((session) => (

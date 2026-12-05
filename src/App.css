@@ -53,6 +53,14 @@ h1, .section-heading h2, .information-card h2 { font-family: 'Playfair Display',
 .error-banner { background: #FBE2D6; color: #814F48; }
 .service-list { display: grid; gap: 17px; }
 .service-card { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--paper); }
+.service-photo-carousel { position: relative; height: clamp(210px, 30vw, 360px); overflow: hidden; background: #DCE4E8; }
+.service-photo-carousel > img { display: block; width: 100%; height: 100%; object-fit: cover; cursor: pointer; }
+.carousel-arrow { position: absolute; top: 50%; display: grid; place-items: center; width: 38px; height: 38px; transform: translateY(-50%); border: 1px solid rgba(255,255,255,.7); border-radius: 50%; color: var(--deep-blue); background: rgba(255,244,233,.88); font-size: 27px; line-height: 1; cursor: pointer; }
+.carousel-previous { left: 15px; }
+.carousel-next { right: 15px; }
+.carousel-dots { position: absolute; bottom: 14px; left: 50%; display: flex; gap: 7px; transform: translateX(-50%); padding: 7px 10px; border-radius: 99px; background: rgba(66,92,115,.55); }
+.carousel-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.65); cursor: pointer; }
+.carousel-dots button.active { background: #FFF4E9; transform: scale(1.25); }
 .service-card-intro { display: grid; grid-template-columns: 43px 1fr auto; align-items: start; gap: 17px; padding: 25px 26px 21px; }
 .service-symbol { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--soft-blush); color: var(--deep-blue); font-size: 21px; }
 .service-type { color: #526F88; font-size: 9px; letter-spacing: 1.6px; text-transform: uppercase; font-weight: 700; margin: 0 0 7px; }
@@ -176,6 +184,13 @@ h1, .section-heading h2, .information-card h2 { font-family: 'Playfair Display',
 .manager-checkboxes { display: grid; gap: 9px; }
 .manager-checkboxes label, .inline-checkbox { display: flex !important; align-items: center; gap: 8px !important; font-size: 10px !important; }
 .manager-checkboxes input, .inline-checkbox input { width: auto; accent-color: var(--dusky-blue); }
+.service-image-manager { display: grid; gap: 11px; padding: 15px; border: 1px solid var(--line); border-radius: 8px; background: #F8F7F3; }
+.service-image-manager h3 { color: var(--ink); font: 500 17px 'Playfair Display', Georgia, serif; margin: 0; }
+.service-image-manager .manager-help { margin: 0; }
+.managed-service-photos { display: flex; flex-wrap: wrap; gap: 10px; }
+.managed-service-photo { display: grid; justify-items: start; gap: 5px; }
+.managed-service-photo img { width: 95px; height: 72px; border-radius: 5px; object-fit: cover; }
+.managed-service-photo .text-button { font-size: 10px; }
 .manager-form-actions { display: flex; align-items: center; gap: 16px; margin-top: 5px; }
 .manager-form-actions .button, .manager-form > .button, .override-form > .button { justify-self: start; }
 .managed-session-list { display: grid; }

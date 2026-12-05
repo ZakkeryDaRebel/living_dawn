@@ -16,10 +16,10 @@ import type {
   Session,
   WeeklyAvailability,
 } from '../model/types'
-import { emptyManagerDashboard } from '../model/types'
+import { emptyManagerDashboard, serviceCategories } from '../model/types'
 
 type TabKey = 'services' | 'sessions' | 'hours'
-const emptyService: ServiceFormInput = { name: '', description: '', type: 'group_class', price: '', duration: '60', published: false, active: true }
+const emptyService: ServiceFormInput = { name: '', description: '', type: 'group_class', category: 'other', price: '', duration: '60', published: false, active: true }
 const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 function toLocalInput(iso: string): string {
@@ -47,6 +47,8 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
   const [error, setError] = useState('')
   const [serviceDraft, setServiceDraft] = useState<ServiceFormInput>(emptyService)
   const [editingServiceId, setEditingServiceId] = useState('')
+  const [serviceImageFiles, setServiceImageFiles] = useState<File[]>([])
+  const [serviceImageInputKey, setServiceImageInputKey] = useState(0)
   const [selectedServiceId, setSelectedServiceId] = useState('')
   const [sessionStart, setSessionStart] = useState('')
   const [sessionEnd, setSessionEnd] = useState('')
@@ -83,28 +85,41 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
       name: service.name,
       description: service.short_description ?? '',
       type: service.service_type,
+      category: service.category,
       price: (service.base_price_cents / 100).toFixed(2),
-      duration: String(service.appointment_duration_minutes === 30 ? 30 : 60),
+      duration: String(service.duration_minutes),
       published: service.is_published ?? false,
       active: service.is_active ?? true,
     })
     setError('')
     setMessage('')
+    setServiceImageFiles([])
+    setServiceImageInputKey((key) => key + 1)
   }
 
   function startNewService() {
     setEditingServiceId('')
     setServiceDraft(emptyService)
+    setServiceImageFiles([])
+    setServiceImageInputKey((key) => key + 1)
   }
 
   async function saveService(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
     setMessage('')
+    if (!presenter.validateServiceImages(serviceImageFiles)) return
+    let savedId: string | null = editingServiceId || null
     const saved = editingServiceId
       ? await presenter.updateService(editingServiceId, serviceDraft)
-      : await presenter.createService(serviceDraft)
-    if (saved) startNewService()
+      : (savedId = await presenter.createServiceWithId(serviceDraft), Boolean(savedId))
+    if (!saved || !savedId) return
+    if (savedId !== editingServiceId) setEditingServiceId(savedId)
+    if (serviceImageFiles.length) {
+      const uploaded = await presenter.uploadServiceImages(savedId, serviceImageFiles)
+      if (!uploaded) return
+    }
+    startNewService()
   }
 
   function createSession(event: FormEvent<HTMLFormElement>) {
@@ -184,7 +199,22 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
             <label>Type<select value={serviceDraft.type} onChange={(event) => setServiceDraft({ ...serviceDraft, type: event.target.value as ServiceFormInput['type'] })}><option value="group_class">Group class</option><option value="appointment">Appointment</option></select></label>
             <label>Price (USD)<input type="number" value={serviceDraft.price} onChange={(event) => setServiceDraft({ ...serviceDraft, price: event.target.value })} /></label>
           </div>
-          {serviceDraft.type === 'appointment' && <label>Appointment length<select value={serviceDraft.duration} onChange={(event) => setServiceDraft({ ...serviceDraft, duration: event.target.value })}><option value="30">30 minutes</option><option value="60">60 minutes</option></select></label>}
+          <div className="form-two-columns">
+            <label>Category<select value={serviceDraft.category} onChange={(event) => setServiceDraft({ ...serviceDraft, category: event.target.value as ServiceFormInput['category'] })}>{serviceCategories.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}</select></label>
+            <label>Duration (minutes)<input type="number" min="15" max="240" step="15" value={serviceDraft.duration} onChange={(event) => setServiceDraft({ ...serviceDraft, duration: event.target.value })} /></label>
+          </div>
+          <section className="service-image-manager" aria-label="Service photos">
+            <h3>Service photos</h3>
+            <p className="manager-help">Add up to 8 JPEG, PNG, or WebP images. Each image can be up to 10 MB.</p>
+            {editingServiceId && data.services.find((service) => service.id === editingServiceId)?.photos.length ? <div className="managed-service-photos">
+              {data.services.find((service) => service.id === editingServiceId)?.photos.map((photo, index) => <div className="managed-service-photo" key={photo.path}>
+                <img src={photo.url} alt={`${serviceDraft.name || 'Service'} photo ${index + 1}`} />
+                <button className="text-button" type="button" disabled={busy} onClick={() => void presenter.deleteServiceImage(editingServiceId, photo.path)}>Delete photo</button>
+              </div>)}
+            </div> : null}
+            <label>Add photos<input key={serviceImageInputKey} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => setServiceImageFiles(Array.from(event.target.files ?? []))} /></label>
+            {serviceImageFiles.length > 0 && <p className="manager-help">{serviceImageFiles.length} new photo{serviceImageFiles.length === 1 ? '' : 's'} selected. Photos upload when you save.</p>}
+          </section>
           <div className="manager-checkboxes"><label><input type="checkbox" checked={serviceDraft.published} onChange={(event) => setServiceDraft({ ...serviceDraft, published: event.target.checked })} /> Published on the public calendar</label><label><input type="checkbox" checked={serviceDraft.active} onChange={(event) => setServiceDraft({ ...serviceDraft, active: event.target.checked })} /> Available for booking</label></div>
           <div className="manager-form-actions"><button className="button button-dark" type="submit" disabled={busy || !coachId}>{editingServiceId ? 'Save changes' : 'Create service'}</button>{editingServiceId && <button className="text-button" type="button" onClick={startNewService}>Cancel edit</button>}</div>
         </form>

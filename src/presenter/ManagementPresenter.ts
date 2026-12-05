@@ -8,6 +8,7 @@ import type {
   ManagerAccess,
   ManagerDashboardData,
   ServiceListing,
+  ServiceCategory,
   Session,
   WeeklyAvailability,
 } from '../model/types'
@@ -27,6 +28,7 @@ export type ServiceFormInput = {
   name: string
   description: string
   type: ServiceListing['service_type']
+  category: ServiceCategory
   price: string
   duration: string
   published: boolean
@@ -63,14 +65,15 @@ export type AvailabilityOverrideFormInput = {
 
 type ManagementBackend = ServicePort<SupabaseService,
   'onAuthStateChange' | 'getManagerAccess' | 'getManagerCoachOptions' | 'getManagerDashboard' |
-  'createManagedService' | 'updateManagedService' | 'createManagedSession' | 'updateManagedSession' |
+  'createManagedService' | 'updateManagedService' | 'uploadManagedServiceImages' | 'deleteManagedServiceImage' | 'createManagedSession' | 'updateManagedSession' |
   'createWeeklyAvailability' | 'updateWeeklyAvailability' | 'deleteWeeklyAvailability' |
   'createAvailabilityOverrides' | 'deleteAvailabilityOverride'>
 
-type NewService = Omit<ServiceListing, 'id' | 'coach_id' | 'sessions'> & { is_published: boolean; is_active: boolean }
+type NewService = Omit<ServiceListing, 'id' | 'coach_id' | 'sessions' | 'photos'> & { is_published: boolean; is_active: boolean }
 type NewSession = Omit<Session, 'id' | 'status'> & { status?: Session['status']; price_override_cents?: number | null }
 
 const validServiceTypes = new Set<ServiceListing['service_type']>(['group_class', 'appointment'])
+const validServiceCategories = new Set<ServiceCategory>(['yoga_movement', 'health_coaching', 'workshops', 'nutrition_wellness', 'other'])
 const validSessionStatuses = new Set<Session['status']>(['open', 'cancelled', 'completed'])
 const validOverrideTypes = new Set<AvailabilityOverride['override_type']>(['remove_time', 'add_time', 'replace_day', 'day_off'])
 
@@ -125,15 +128,47 @@ export class ManagementPresenter extends Presenter<ManagementPageView, Managemen
   }
 
   async createService(input: ServiceFormInput): Promise<boolean> {
+    return Boolean(await this.createServiceWithId(input))
+  }
+
+  async createServiceWithId(input: ServiceFormInput): Promise<string | null> {
     const service = this.toService(input)
-    if (!service) return false
-    return this.run((coachId) => this.service.createManagedService(coachId, service), 'Service created.')
+    if (!service) return null
+    let createdId = ''
+    const saved = await this.run(async (coachId) => { createdId = await this.service.createManagedService(coachId, service) }, 'Service created.')
+    return saved ? createdId : null
   }
 
   async updateService(id: string, input: ServiceFormInput): Promise<boolean> {
     const service = this.toService(input)
     if (!service) return false
     return this.run(() => this.service.updateManagedService(id, service), 'Service updated.')
+  }
+
+  async uploadServiceImages(id: string, files: File[]): Promise<boolean> {
+    if (!this.validateServiceImages(files)) return false
+    if (!files.length) return true
+    return this.run(() => this.service.uploadManagedServiceImages(id, files), 'Service photos uploaded.')
+  }
+
+  validateServiceImages(files: File[]): boolean {
+    for (const file of files) {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        this.invalid('Use JPEG, PNG, or WebP service photos.')
+        return false
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        this.invalid('Each service photo must be 10 MB or smaller.')
+        return false
+      }
+    }
+    return true
+  }
+
+  async deleteServiceImage(id: string, path: string): Promise<boolean> {
+    const deleted = await this.run(() => this.service.deleteManagedServiceImage(id, path), 'Service photo deleted.')
+    if (!deleted && this.selectedCoachId) await this.load(this.selectedCoachId)
+    return deleted
   }
 
   async createSession(input: SessionFormInput): Promise<void> {
@@ -190,15 +225,17 @@ export class ManagementPresenter extends Presenter<ManagementPageView, Managemen
     const duration = Number(input.duration)
     if (!name) return this.invalid('Enter a service name.')
     if (!validServiceTypes.has(input.type)) return this.invalid('Choose a valid service type.')
+    if (!validServiceCategories.has(input.category)) return this.invalid('Choose a valid service category.')
     if (price === null) return this.invalid('Enter a valid non-negative service price.')
-    if (input.type === 'appointment' && ![30, 60].includes(duration)) return this.invalid('Choose a 30 or 60 minute appointment length.')
+    if (!Number.isInteger(duration) || duration < 15 || duration > 240 || duration % 15 !== 0) return this.invalid('Choose a duration from 15 to 240 minutes in 15 minute increments.')
     return {
       name,
       short_description: input.description.trim() || null,
       service_type: input.type,
+      category: input.category,
       base_price_cents: price,
       currency: 'USD',
-      appointment_duration_minutes: input.type === 'appointment' ? duration : null,
+      duration_minutes: duration,
       is_published: input.published,
       is_active: input.active,
     }

@@ -36,6 +36,26 @@ function groupByServiceId<T extends { service_id: string }>(items: T[]): Map<str
   return grouped
 }
 
+const serviceImageBucket = 'service-images'
+
+function mapServiceRow(row: Record<string, unknown>, client: SupabaseClient): Omit<ServiceListing, 'sessions'> {
+  const paths = Array.isArray(row.service_image_paths) ? row.service_image_paths as string[] : []
+  return {
+    id: String(row.id),
+    coach_id: String(row.coach_id),
+    name: String(row.name),
+    short_description: row.short_description as string | null,
+    service_type: row.service_type as ServiceListing['service_type'],
+    category: row.category as ServiceListing['category'],
+    base_price_cents: Number(row.base_price_cents),
+    currency: String(row.currency),
+    duration_minutes: Number(row.duration_minutes),
+    photos: paths.map((path) => ({ path, url: client.storage.from(serviceImageBucket).getPublicUrl(path).data.publicUrl })),
+    is_published: row.is_published as boolean | undefined,
+    is_active: row.is_active as boolean | undefined,
+  }
+}
+
 export class SupabaseService extends Service {
   private readonly supabase: SupabaseClient
 
@@ -65,7 +85,7 @@ export class SupabaseService extends Service {
     if (!this.isConfigured()) return getDemoServices()
     const [servicesResult, sessionsResult] = await Promise.all([
       this.supabase.from('services')
-        .select('id,coach_id,name,short_description,service_type,base_price_cents,currency,appointment_duration_minutes')
+        .select('id,coach_id,name,short_description,service_type,category,base_price_cents,currency,duration_minutes,service_image_paths')
         .eq('is_published', true).eq('is_active', true).order('name'),
       this.supabase.from('sessions')
         .select('id,service_id,starts_at,ends_at,location,capacity,status')
@@ -73,7 +93,7 @@ export class SupabaseService extends Service {
     ])
     if (servicesResult.error) throw servicesResult.error
     if (sessionsResult.error) throw sessionsResult.error
-    const services = servicesResult.data as Omit<ServiceListing, 'sessions'>[]
+    const services = (servicesResult.data as Record<string, unknown>[]).map((row) => mapServiceRow(row, this.supabase))
     const sessions = sessionsResult.data as ServiceListing['sessions']
     const sessionsByService = groupByServiceId(sessions)
     return services.map((service) => ({ ...service, sessions: sessionsByService.get(service.id) ?? [] }))
@@ -203,7 +223,7 @@ export class SupabaseService extends Service {
   async getManagerDashboard(coachId: string): Promise<ManagerDashboardData> {
     const [serviceResult, weeklyResult, overrideResult] = await Promise.all([
       this.supabase.from('services')
-        .select('id,coach_id,name,short_description,service_type,base_price_cents,currency,appointment_duration_minutes,is_published,is_active')
+      .select('id,coach_id,name,short_description,service_type,category,base_price_cents,currency,duration_minutes,service_image_paths,is_published,is_active')
         .eq('coach_id', coachId).order('name'),
       this.supabase.from('coach_weekly_availability')
         .select('id,coach_id,day_of_week,start_local_time,end_local_time,time_zone,effective_from,effective_until,is_active')
@@ -216,7 +236,7 @@ export class SupabaseService extends Service {
     if (weeklyResult.error) throw weeklyResult.error
     if (overrideResult.error) throw overrideResult.error
 
-    const services = serviceResult.data as Omit<ServiceListing, 'sessions'>[]
+    const services = (serviceResult.data as Record<string, unknown>[]).map((row) => mapServiceRow(row, this.supabase))
     const serviceIds = services.map((service) => service.id)
     let sessions: Session[] = []
     if (serviceIds.length) {
@@ -236,13 +256,53 @@ export class SupabaseService extends Service {
     }
   }
 
-  async createManagedService(coachId: string, service: Omit<ServiceListing, 'id' | 'coach_id' | 'sessions'> & { is_published: boolean; is_active: boolean }): Promise<void> {
-    const { error } = await this.supabase.from('services').insert({ ...service, coach_id: coachId })
+  async createManagedService(coachId: string, service: Omit<ServiceListing, 'id' | 'coach_id' | 'sessions' | 'photos'> & { is_published: boolean; is_active: boolean }): Promise<string> {
+    const { data, error } = await this.supabase.from('services').insert({
+      ...service, service_image_paths: [], coach_id: coachId,
+    }).select('id').single()
+    if (error) throw error
+    return data.id as string
+  }
+
+  async updateManagedService(serviceId: string, changes: Partial<Omit<ServiceListing, 'photos' | 'sessions'>>): Promise<void> {
+    const { error } = await this.supabase.from('services').update(changes).eq('id', serviceId)
     if (error) throw error
   }
 
-  async updateManagedService(serviceId: string, changes: Partial<ServiceListing>): Promise<void> {
-    const { error } = await this.supabase.from('services').update(changes).eq('id', serviceId)
+  async uploadManagedServiceImages(serviceId: string, files: File[]): Promise<void> {
+    const { data: row, error: readError } = await this.supabase.from('services')
+      .select('service_image_paths').eq('id', serviceId).single()
+    if (readError) throw readError
+    const existing = (row.service_image_paths as string[] | null) ?? []
+    if (existing.length + files.length > 8) throw new Error('A service can have up to 8 photos.')
+    const uploaded: string[] = []
+    try {
+      for (const file of files) {
+        const extension = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp'
+        const path = `${serviceId}/${crypto.randomUUID()}.${extension}`
+        const { error } = await this.supabase.storage.from(serviceImageBucket).upload(path, file, { contentType: file.type, upsert: false })
+        if (error) throw error
+        uploaded.push(path)
+      }
+      const { error } = await this.supabase.from('services')
+        .update({ service_image_paths: [...existing, ...uploaded] }).eq('id', serviceId)
+      if (error) throw error
+    } catch (error) {
+      if (uploaded.length) await this.supabase.storage.from(serviceImageBucket).remove(uploaded)
+      throw error
+    }
+  }
+
+  async deleteManagedServiceImage(serviceId: string, path: string): Promise<void> {
+    const { data: row, error: readError } = await this.supabase.from('services')
+      .select('service_image_paths').eq('id', serviceId).single()
+    if (readError) throw readError
+    const paths = (row.service_image_paths as string[] | null) ?? []
+    if (!paths.includes(path)) throw new Error('That photo is not attached to this service.')
+    const { error: updateError } = await this.supabase.from('services')
+      .update({ service_image_paths: paths.filter((item) => item !== path) }).eq('id', serviceId)
+    if (updateError) throw updateError
+    const { error } = await this.supabase.storage.from(serviceImageBucket).remove([path])
     if (error) throw error
   }
 
