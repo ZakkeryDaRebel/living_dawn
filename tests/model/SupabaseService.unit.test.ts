@@ -124,11 +124,15 @@ describe('SupabaseService unit behavior', () => {
     const { service, calls } = makeService({ results: {
       services: { data: serviceRows }, sessions: { data: sessionRows },
       podcast_episodes: { data: [{ id: 'p1', title: 'Episode', description: null, audio_url: 'https://example.test/audio', published_at: '2030-01-01T00:00:00Z', duration_seconds: null }] },
-      public_coaches: { data: [{ profile_id: 'c1', full_name: 'Coach', bio: null, credentials: null, specialties: [] }] },
+      public_coaches: { data: [{ profile_id: 'c1', full_name: 'Coach', bio: null, credentials: null, specialties: [], profile_image_url: 'https://images.example.test/coach.jpg' }] },
     } })
     expect((await service.getServices())[0].sessions).toEqual(sessionRows)
     expect((await service.getPublishedPodcasts())[0].title).toBe('Episode')
-    expect((await service.getActiveCoaches())[0].full_name).toBe('Coach')
+    const coaches = await service.getActiveCoaches()
+    expect(coaches[0].full_name).toBe('Coach')
+    expect(coaches[0].profile_image_url).toBe('https://images.example.test/coach.jpg')
+    expect(calls.find((call) => call.table === 'public_coaches' && call.method === 'select')?.args[0])
+      .toBe('profile_id,full_name,bio,credentials,specialties,profile_image_url')
     expect(calls.some((call) => call.table === 'podcast_episodes' && call.method === 'lte')).toBe(true)
 
     const failing = makeService({ results: { services: { data: null, error: new Error('catalog failed') } } })

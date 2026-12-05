@@ -1,32 +1,48 @@
 import { defineConfig, devices } from '@playwright/test'
+import publicConfig from './config.public.json' with { type: 'json' }
+import { existsSync, readFileSync } from 'node:fs'
 
-function required(name: string): string {
-  const value = process.env[name]?.trim()
-  if (!value) throw new Error(`Set ${name} to run development Preview tests.`)
+type PreviewTestCredentials = Partial<Record<
+  'PW_CUSTOMER_EMAIL' | 'PW_CUSTOMER_PASSWORD' | 'PW_COACH_EMAIL' | 'PW_COACH_PASSWORD' | 'VERCEL_AUTOMATION_BYPASS_SECRET',
+  string
+>>
+
+const testCredentialsPath = new URL('./config.dev.tests.json', import.meta.url)
+const testCredentials: PreviewTestCredentials = existsSync(testCredentialsPath)
+  ? JSON.parse(readFileSync(testCredentialsPath, 'utf8')) as PreviewTestCredentials
+  : {}
+
+function configureCredential(name: keyof PreviewTestCredentials, fallback?: string): string {
+  const value = process.env[name]?.trim() || testCredentials[name]?.trim() || fallback
+  if (!value) throw new Error(`Set ${name} to run development Preview tests. Keep test credentials out of config.public.json.`)
+  process.env[name] = value
   return value
 }
 
-const previewUrl = new URL(required('PW_PREVIEW_URL'))
-const productionUrl = new URL(required('PW_PRODUCTION_URL'))
-const devProjectRef = required('PW_DEV_SUPABASE_REF')
-const productionProjectRef = required('PW_PRODUCTION_SUPABASE_REF')
-required('PW_CUSTOMER_EMAIL')
-required('PW_CUSTOMER_PASSWORD')
-required('PW_COACH_EMAIL')
-required('PW_COACH_PASSWORD')
+const previewUrl = new URL(publicConfig.VERCEL_DEVELOPMENT_URL)
+const supabaseUrl = new URL(publicConfig.SUPABASE_DEV_URL)
+const publishableKey = publicConfig.SUPABASE_DEV_PUBLISHABLE_KEY.trim()
 
 if (previewUrl.protocol !== 'https:') {
-  throw new Error('PW_PREVIEW_URL must be the HTTPS Vercel branch URL.')
+  throw new Error('VERCEL_DEVELOPMENT_URL must be an HTTPS Vercel development branch URL.')
 }
-if (previewUrl.hostname === productionUrl.hostname) {
-  throw new Error('PW_PREVIEW_URL must not be the production site URL.')
+if (!previewUrl.hostname.endsWith('.vercel.app') || !previewUrl.hostname.includes('-git-development-')) {
+  throw new Error('VERCEL_DEVELOPMENT_URL must point to the development branch deployment, not production.')
 }
-if (devProjectRef === productionProjectRef) {
-  throw new Error('Development and production Supabase project refs must be different.')
+if (!publishableKey) {
+  throw new Error('SUPABASE_DEV_PUBLISHABLE_KEY is missing from config.public.json.')
 }
-if (!/^[a-z0-9-]+$/.test(devProjectRef) || !/^[a-z0-9-]+$/.test(productionProjectRef)) {
-  throw new Error('Supabase project refs may contain only lowercase letters, numbers, and hyphens.')
-}
+
+// These values are the expected Preview backend settings. The browser tests
+// verify that the deployed Vercel bundle actually sends requests with them.
+process.env.SUPABASE_URL = supabaseUrl.origin
+process.env.SUPABASE_PUBLISHABLE_KEY = publishableKey
+process.env.VERCEL_DEVELOPMENT_URL = previewUrl.origin
+configureCredential('PW_CUSTOMER_EMAIL', 'customer.talia@livingdawn.test')
+configureCredential('PW_CUSTOMER_PASSWORD')
+configureCredential('PW_COACH_EMAIL', 'coach.jordan@livingdawn.test')
+configureCredential('PW_COACH_PASSWORD')
+configureCredential('VERCEL_AUTOMATION_BYPASS_SECRET')
 
 // Authenticated E2E specs point to a deployed Preview only. No local web server
 // fallback is configured, so missing/incorrect target settings fail closed.

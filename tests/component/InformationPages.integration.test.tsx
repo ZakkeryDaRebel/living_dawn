@@ -33,11 +33,29 @@ describe('public information pages for an anonymous visitor', () => {
     const backend = mock<SupabaseService>()
     when(backend.getActiveCoaches()).thenResolve([{
       profile_id: 'public-coach', full_name: 'Public Coach', bio: 'Supports sustainable movement.',
-      credentials: null, specialties: ['movement'],
+      credentials: 'NBC-HWC', specialties: ['movement'],
+      profile_image_url: 'https://images.example.test/public-coach.jpg',
     }])
     render(<AboutPage presenterFactory={(view, pageKey) => new InformationPresenter(view, pageKey, { create: () => instance(backend) })} />)
 
     expect(await screen.findByRole('heading', { name: 'Wellness with room for real life' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Public Coach' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Public Coach, health coach' })).toHaveAttribute('src', 'https://images.example.test/public-coach.jpg')
+    expect(screen.getByText('Supports sustainable movement.')).toBeInTheDocument()
+    expect(screen.getByText('NBC-HWC')).toBeInTheDocument()
+    expect(screen.getByText('movement')).toBeInTheDocument()
+  })
+
+  it('uses the Living Dawn logo for a coach without a stored portrait', async () => {
+    const backend = mock<SupabaseService>()
+    when(backend.getActiveCoaches()).thenResolve([{
+      profile_id: 'coach-without-photo', full_name: 'Coach Without Photo', bio: null,
+      credentials: null, specialties: [], profile_image_url: null,
+    }])
+    render(<AboutPage presenterFactory={(view, pageKey) => new InformationPresenter(view, pageKey, { create: () => instance(backend) })} />)
+
+    const portrait = await screen.findByRole('img', { name: 'Living Dawn logo, placeholder portrait for Coach Without Photo' })
+    expect(portrait).toHaveAttribute('src', '/Living%20Dawn%20Logo.png')
+    expect(screen.getByText('A health coach at Living Dawn who believes small, steady steps can make room for meaningful change.')).toBeInTheDocument()
   })
 })

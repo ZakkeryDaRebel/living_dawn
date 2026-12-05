@@ -80,6 +80,7 @@ describe('InformationPresenter', () => {
     verify(view.showPage(deepEqual({
       eyebrow: 'Listen in', title: 'The Living Dawn podcast',
       intro: 'Conversations and short reflections for a more grounded, connected approach to health.',
+      coaches: [],
       items: [
         { title: 'Rest and reset', description: 'Small steps toward rest.', href: 'https://example.test/rest.mp3', label: '21 min · Listen' },
         { title: 'A short pause', description: 'Listen to the latest from Living Dawn.', href: 'https://example.test/pause.mp3', label: 'Listen to episode' },
@@ -93,6 +94,7 @@ describe('InformationPresenter', () => {
     when(backend.getActiveCoaches()).thenResolve([{
       profile_id: 'coach-public', full_name: 'Public Coach', bio: 'Movement and rest.',
       credentials: 'NBC-HWC', specialties: ['movement', 'sleep'],
+      profile_image_url: 'https://images.example.test/public-coach.jpg',
     }])
 
     await new InformationPresenter(instance(view), 'about', { create: () => instance(backend) }).load()
@@ -101,10 +103,15 @@ describe('InformationPresenter', () => {
     verify(view.showPage(anything())).once()
     const [page] = capture(view.showPage).last()
     expect(page.title).toBe('Wellness with room for real life')
-    expect(page.items).toContainEqual({
-      title: 'Public Coach',
-      description: 'NBC-HWC · Specialties: movement, sleep · Movement and rest.',
-    })
+    expect(page.items.map(({ title }) => title)).toEqual(['Our approach', 'Our promise'])
+    expect(page.coaches).toEqual([{
+      id: 'coach-public',
+      name: 'Public Coach',
+      bio: 'Movement and rest.',
+      imageUrl: 'https://images.example.test/public-coach.jpg',
+      credentials: 'NBC-HWC',
+      specialties: ['movement', 'sleep'],
+    }])
   })
 
   it('uses the fallback when profiles have no optional details or no coach rows', async () => {
@@ -115,14 +122,19 @@ describe('InformationPresenter', () => {
     }])
     await new InformationPresenter(instance(view), 'about', { create: () => instance(backend) }).load()
     const [withCoach] = capture(view.showPage).last()
-    expect(withCoach.items).toContainEqual({ title: 'New Coach', description: 'Health coach at Living Dawn.' })
+    expect(withCoach.coaches).toEqual([{
+      id: 'coach-minimal', name: 'New Coach',
+      bio: 'A health coach at Living Dawn who believes small, steady steps can make room for meaningful change.',
+      imageUrl: undefined, credentials: null, specialties: [],
+    }])
 
     const emptyBackend = mock<SupabaseService>()
     const emptyView = mock<InformationPageView>()
     when(emptyBackend.getActiveCoaches()).thenResolve([])
     await new InformationPresenter(instance(emptyView), 'about', { create: () => instance(emptyBackend) }).load()
     const [withoutCoaches] = capture(emptyView.showPage).last()
-    expect(withoutCoaches.items).toContainEqual({ title: 'Meet your coaches', description: 'Coach profiles will appear here when they are published.' })
+    expect(withoutCoaches.items.map(({ title }) => title)).toEqual(['Our approach', 'Our promise'])
+    expect(withoutCoaches.coaches).toEqual([])
   })
 
   it('uses the page template when public content is empty or the page key is unknown', async () => {
@@ -137,7 +149,8 @@ describe('InformationPresenter', () => {
     await new InformationPresenter(instance(unknownView), 'unexpected-page', { create: () => instance(backend) }).load()
     const [fallbackPage] = capture(unknownView.showPage).last()
     expect(fallbackPage.title).toBe('Wellness with room for real life')
-    expect(fallbackPage.items).toHaveLength(3)
+    expect(fallbackPage.items).toHaveLength(2)
+    expect(fallbackPage.coaches).toEqual([])
   })
 
   it('shows the podcast template and error when the catalog request fails', async () => {

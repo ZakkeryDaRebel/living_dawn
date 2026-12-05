@@ -33,13 +33,13 @@ The app reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the root `confi
 
 - `npm test` runs the Jest unit tests (presenters with `ts-mockito`) and integration tests.
 - `npm run test:e2e` runs the Playwright browser tests for pages available to signed-out visitors. Install its browser once with `npx playwright install chromium`.
-- `npm run test:e2e:preview` runs authenticated Playwright checks against a deployed Vercel development Preview. It requires `PW_PREVIEW_URL`, `PW_PRODUCTION_URL`, `PW_DEV_SUPABASE_REF`, `PW_PRODUCTION_SUPABASE_REF`, `PW_CUSTOMER_EMAIL`, `PW_CUSTOMER_PASSWORD`, `PW_COACH_EMAIL`, and `PW_COACH_PASSWORD` in the shell. These checks verify the Preview is calling the development Supabase project before submitting sign-in or booking actions.
-- For the included dev seed, use `customer.talia@livingdawn.test` for `PW_CUSTOMER_EMAIL` and `coach.jordan@livingdawn.test` for `PW_COACH_EMAIL`; use the passwords you assigned to those Auth users. The booking E2E reserves the second seeded Slow Flow Yoga session once, then verifies/reuses it on later runs.
+- `npm run test:e2e:preview` runs authenticated Playwright checks against the HTTPS branch URL in `config.public.json` → `VERCEL_DEVELOPMENT_URL`. It reads the expected development Supabase URL and publishable key from `SUPABASE_DEV_URL` and `SUPABASE_DEV_PUBLISHABLE_KEY`, and verifies the deployed Preview uses both before signing in or booking. The `PW_CUSTOMER_*`, `PW_COACH_*`, and `VERCEL_AUTOMATION_BYPASS_SECRET` values can be stored in the gitignored `config.dev.tests.json`; shell environment values override the file. Test emails default to the seeded Talia and Jordan accounts if omitted. The bypass secret is sent only to the Preview domain to pass Vercel Deployment Protection.
+- `npm run test:all` runs Jest, the local anonymous browser tests, and the authenticated Preview tests in sequence. The booking E2E reserves the second seeded Slow Flow Yoga session once, then verifies/reuses it on later runs.
 - The registration check is opt-in because it sends a real confirmation email: set `PW_ENABLE_SIGNUP_TEST=1`, `PW_SIGNUP_EMAIL_BASE` to an inbox that accepts plus-addresses, and `PW_SIGNUP_PASSWORD` before running the Preview suite. Each run generates a unique plus-address.
 
-The Supabase integration tests use a local mocked HTTP response, and the browser tests intercept Supabase REST calls; neither writes to the live project or sends authentication emails.
+The Supabase model integration tests use mocked HTTP responses, and the local anonymous browser suite intercepts Supabase REST calls. The authenticated Preview suite intentionally uses the development project and may create one seeded booking; it does not target production. Signup remains opt-in because it sends a verification email.
 
-The development Preview suite is separate from the mocked local browser suite. It reads only the development and test-account credentials from the invoking shell; do not commit passwords or paste them into source files.
+The development Preview suite is separate from the mocked local browser suite. It reads expected Preview and Supabase settings from `config.public.json` and test-account credentials from the gitignored `config.dev.tests.json` or shell environment; never commit test passwords to source files.
 
 ## Booking cancellation and account deletion
 

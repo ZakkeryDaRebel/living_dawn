@@ -1,21 +1,41 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const devProjectRef = process.env.PW_DEV_SUPABASE_REF!
+const expectedSupabaseUrl = new URL(process.env.SUPABASE_URL!)
+const expectedPublishableKey = process.env.SUPABASE_PUBLISHABLE_KEY!
+const previewOrigin = new URL(process.env.VERCEL_DEVELOPMENT_URL!).origin
+const vercelBypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET!
 const customerEmail = process.env.PW_CUSTOMER_EMAIL!
 const customerPassword = process.env.PW_CUSTOMER_PASSWORD!
 const coachEmail = process.env.PW_COACH_EMAIL!
 const coachPassword = process.env.PW_COACH_PASSWORD!
 const serviceName = process.env.PW_BOOKING_SERVICE_NAME || 'Slow Flow Yoga'
+const bypassConfiguredPages = new WeakSet<Page>()
+
+async function configurePreviewBypass(page: Page) {
+  if (bypassConfiguredPages.has(page)) return
+  await page.route(`${previewOrigin}/**`, async (route) => {
+    await route.continue({
+      headers: {
+        ...route.request().headers(),
+        'x-vercel-protection-bypass': vercelBypassSecret,
+        'x-vercel-set-bypass-cookie': 'true',
+      },
+    })
+  })
+  bypassConfiguredPages.add(page)
+}
 
 async function openVerifiedPreview(page: Page) {
+  await configurePreviewBypass(page)
   const serviceRequestPromise = page.waitForRequest((request) => {
     const url = new URL(request.url())
     return url.pathname.endsWith('/rest/v1/services')
   })
   await page.goto('/')
   const request = await serviceRequestPromise
-  const host = new URL(request.url()).hostname
-  expect(host, 'the preview must call the development Supabase project').toBe(`${devProjectRef}.supabase.co`)
+  const requestUrl = new URL(request.url())
+  expect(requestUrl.origin, 'the preview must call the development Supabase project').toBe(expectedSupabaseUrl.origin)
+  expect(request.headers().apikey, 'the preview must use the development publishable key').toBe(expectedPublishableKey)
 }
 
 async function signIn(page: Page, email: string, password: string) {

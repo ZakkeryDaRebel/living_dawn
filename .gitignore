@@ -26,3 +26,4 @@ dist-ssr
 *.sln
 *.sw?
 config.secret.json
+config.dev.tests.json
