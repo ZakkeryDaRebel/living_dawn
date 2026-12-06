@@ -49,7 +49,7 @@ begin
     eligible.eligible_booking_count,
     b.id,
     coalesce(p.full_name, 'Former member'),
-    case when b.notification_channel = 'email' then u.email else null end,
+    case when b.notification_channel = 'email' then u.email::text else null::text end,
     case when b.notification_channel = 'sms' then p.phone else null end
   from eligible_sessions as eligible
   join public.bookings as b on b.session_id = eligible.eligible_session_id and b.status <> 'cancelled'
