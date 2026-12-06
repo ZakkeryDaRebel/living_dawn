@@ -71,6 +71,8 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
   const [notice, setNotice] = useState('')
   const [bookingSession, setBookingSession] = useState<string | null>(null)
   const [chosenDate, setChosenDate] = useState('')
+  const [serviceFilter, setServiceFilter] = useState('all')
+  const [coachFilter, setCoachFilter] = useState('all')
   const presenter = useMemo(() => presenterFactory({
     showLoading: setLoading,
     showServices: setServices,
@@ -86,9 +88,18 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
     return [new Date(today.getFullYear(), today.getMonth(), 1), new Date(today.getFullYear(), today.getMonth() + 1, 1)]
   }, [])
   const visibleMonthKeys = useMemo(() => new Set(months.map(monthKey)), [months])
+  const coaches = useMemo(() => {
+    const uniqueCoaches = new Map<string, string>()
+    services.forEach((service) => uniqueCoaches.set(service.coach_id, service.coach_name || 'Coach'))
+    return [...uniqueCoaches.entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  }, [services])
+  const filteredServices = useMemo(() => services.filter((service) =>
+    (serviceFilter === 'all' || service.id === serviceFilter)
+    && (coachFilter === 'all' || service.coach_id === coachFilter),
+  ), [services, serviceFilter, coachFilter])
   const sessionsByDate = useMemo(() => {
     const grouped = new Map<string, SessionListing[]>()
-    services.forEach((service) => service.sessions.forEach((session) => {
+    filteredServices.forEach((service) => service.sessions.forEach((session) => {
       const startsAt = new Date(session.starts_at)
       if (!visibleMonthKeys.has(monthKey(startsAt))) return
       const key = dateKey(startsAt)
@@ -96,7 +107,7 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
     }))
     for (const listings of grouped.values()) listings.sort((a, b) => a.session.starts_at.localeCompare(b.session.starts_at))
     return grouped
-  }, [services, visibleMonthKeys])
+  }, [filteredServices, visibleMonthKeys])
   const availableDates = useMemo(() => [...sessionsByDate.keys()].sort(), [sessionsByDate])
   const selectedDate = chosenDate && sessionsByDate.has(chosenDate) ? chosenDate : availableDates[0] ?? ''
 
@@ -127,6 +138,23 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
         <div><p className="eyebrow">Come as you are</p><h2>Find a time that feels right.</h2></div>
         <p>Choose a date to see the sessions available this month and next month.</p>
       </div>
+      <div className="calendar-filters" aria-label="Filter calendar">
+        <label>
+          <span>Service</span>
+          <select aria-label="Filter by service" value={serviceFilter} onChange={(event) => setServiceFilter(event.target.value)}>
+            <option value="all">All services</option>
+            {services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
+          </select>
+        </label>
+        <label>
+          <span>Coach</span>
+          <select aria-label="Filter by coach" value={coachFilter} onChange={(event) => setCoachFilter(event.target.value)}>
+            <option value="all">All coaches</option>
+            {coaches.map(([coachId, name]) => <option key={coachId} value={coachId}>{name}</option>)}
+          </select>
+        </label>
+        {(serviceFilter !== 'all' || coachFilter !== 'all') && <button className="clear-calendar-filters" type="button" onClick={() => { setServiceFilter('all'); setCoachFilter('all') }}>Clear filters</button>}
+      </div>
       <p className="payment-note">Reservations are saved to your account. Payment is arranged with the coach for this MVP.</p>
       {!isSupabaseConfigured && <p className="demo-banner">Preview schedule · Connect Supabase to show your live services and sessions.</p>}
       {notice && <p className="notice-banner" role="status">{notice} <a href="#account">View my account →</a></p>}
@@ -137,7 +165,7 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
         </div>
         <section className="selected-date-sessions" aria-live="polite">
           <div className="selected-date-heading"><p className="eyebrow">Upcoming sessions</p><h3>{selectedDateLabel || 'No dates available yet'}</h3></div>
-          {!selectedSessions.length ? <div className="empty-state compact"><h3>{availableDates.length ? 'Choose a highlighted date.' : 'Nothing on the calendar just yet.'}</h3><p>{availableDates.length ? 'Select a date with a dot to see its sessions.' : 'Check back soon for upcoming classes and one-on-one sessions.'}</p></div> : <div className="calendar-session-list">
+          {!selectedSessions.length ? <div className="empty-state compact"><h3>{availableDates.length ? 'Choose a highlighted date.' : serviceFilter !== 'all' || coachFilter !== 'all' ? 'No sessions match these filters.' : 'Nothing on the calendar just yet.'}</h3><p>{availableDates.length ? 'Select a date with a dot to see its sessions.' : serviceFilter !== 'all' || coachFilter !== 'all' ? 'Try changing or clearing your service and coach filters.' : 'Check back soon for upcoming classes and one-on-one sessions.'}</p></div> : <div className="calendar-session-list">
             {selectedSessions.map(({ service, session }) => {
               const reservedSeats = session.reserved_seats ?? 0
               const availableSeats = Math.max(0, session.capacity - reservedSeats)

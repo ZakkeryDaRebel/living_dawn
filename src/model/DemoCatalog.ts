@@ -9,7 +9,7 @@ const nextDate = (daysAhead: number, hour: number) => {
 
 const demoServices: ServiceListing[] = [
   {
-    id: 'demo-yoga', coach_id: 'demo-coach', name: 'Slow Flow Yoga',
+    id: 'demo-yoga', coach_id: 'demo-coach', coach_name: 'Living Dawn Coach', name: 'Slow Flow Yoga',
     short_description: 'A grounding, all-levels class to make space in your body and your day.',
     service_type: 'group_class', category: 'yoga_movement', base_price_cents: 1800, currency: 'USD', duration_minutes: 60, photos: [],
     sessions: [1, 4, 7].map((days, index) => ({
@@ -18,7 +18,7 @@ const demoServices: ServiceListing[] = [
     })),
   },
   {
-    id: 'demo-coaching', coach_id: 'demo-coach', name: 'Health Coaching Session',
+    id: 'demo-coaching', coach_id: 'demo-coach', coach_name: 'Living Dawn Coach', name: 'Health Coaching Session',
     short_description: 'One-on-one support for building routines that fit your real life.',
     service_type: 'appointment', category: 'health_coaching', base_price_cents: 6500, currency: 'USD', duration_minutes: 60, photos: [],
     sessions: [2, 5].map((days, index) => ({

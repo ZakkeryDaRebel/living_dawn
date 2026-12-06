@@ -45,6 +45,10 @@ h1, .section-heading h2, .information-card h2 { font-family: 'Playfair Display',
 .section-heading .eyebrow { margin-bottom: 12px; }
 .section-heading h2 { font-size: clamp(32px, 4vw, 45px); letter-spacing: -1px; line-height: 1.12; margin: 0; }
 .section-heading > p { max-width: 335px; margin: 0 0 4px; font-size: 13px; color: var(--muted); line-height: 1.8; }
+.calendar-filters { display: flex; align-items: end; gap: 14px; margin: -12px 0 28px; }
+.calendar-filters label { display: grid; gap: 6px; color: var(--muted); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.calendar-filters select { min-width: 205px; padding: 11px 34px 11px 13px; border: 1px solid var(--line); border-radius: 6px; color: var(--deep-blue); background: var(--paper); font: inherit; font-size: 12px; letter-spacing: normal; text-transform: none; }
+.clear-calendar-filters { padding: 10px 4px; border: 0; color: var(--deep-blue); background: transparent; font: inherit; font-size: 11px; text-decoration: underline; cursor: pointer; }
 .month-calendar-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .month-calendar { padding: 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
 .month-calendar h3 { margin: 0 0 18px; color: var(--ink); font: 500 22px 'Playfair Display', Georgia, serif; }
@@ -268,6 +272,9 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
   .section-heading { display: block; margin-bottom: 25px; }
   .section-heading > p { margin-top: 16px; font-size: 12px; }
   .section-heading h2 { font-size: 36px; }
+  .calendar-filters { align-items: stretch; flex-direction: column; gap: 10px; margin: 0 0 24px; }
+  .calendar-filters select { width: 100%; }
+  .clear-calendar-filters { align-self: flex-start; }
   .month-calendar-grid { grid-template-columns: 1fr; }
   .month-calendar { padding: 19px 15px; }
   .calendar-session-row { grid-template-columns: 1fr; gap: 8px; }

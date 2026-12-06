@@ -25,6 +25,7 @@ export type ServicePhoto = { path: string; url: string }
 export type ServiceListing = {
   id: string
   coach_id: string
+  coach_name?: string
   name: string
   short_description: string | null
   service_type: 'group_class' | 'appointment'

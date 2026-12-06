@@ -83,7 +83,7 @@ export class SupabaseService extends Service {
 
   async getServices(): Promise<ServiceListing[]> {
     if (!this.isConfigured()) return getDemoServices()
-    const [servicesResult, sessionsResult, availabilityResult] = await Promise.all([
+    const [servicesResult, sessionsResult, availabilityResult, coaches] = await Promise.all([
       this.supabase.from('services')
         .select('id,coach_id,name,short_description,service_type,category,base_price_cents,currency,duration_minutes,service_image_paths')
         .eq('is_published', true).eq('is_active', true).order('name'),
@@ -91,6 +91,7 @@ export class SupabaseService extends Service {
         .select('id,service_id,starts_at,ends_at,location,capacity,status')
         .eq('status', 'open').gte('starts_at', new Date().toISOString()).order('starts_at'),
       this.supabase.rpc('get_public_session_availability'),
+      this.getActiveCoaches(),
     ])
     if (servicesResult.error) throw servicesResult.error
     if (sessionsResult.error) throw sessionsResult.error
@@ -104,7 +105,12 @@ export class SupabaseService extends Service {
       reserved_seats: seatsBySession.get(session.id) ?? 0,
     }))
     const sessionsByService = groupByServiceId(sessions)
-    return services.map((service) => ({ ...service, sessions: sessionsByService.get(service.id) ?? [] }))
+    const coachNames = new Map(coaches.map((coach) => [coach.profile_id, coach.full_name]))
+    return services.map((service) => ({
+      ...service,
+      coach_name: coachNames.get(service.coach_id),
+      sessions: sessionsByService.get(service.id) ?? [],
+    }))
   }
 
   onSessionAvailabilityChange(callback: () => void): () => void {
