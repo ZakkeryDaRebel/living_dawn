@@ -139,7 +139,8 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
 .text-button { border: 0; background: transparent; cursor: pointer; }
 .page-cta { margin-top: 34px; }
 .account-page { background: #E8EEF2; }
-.auth-card, .account-card { max-width: 580px; padding: 30px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.auth-card, .account-card { max-width: 820px; padding: 30px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.auth-card { max-width: 580px; }
 .auth-tabs { display: flex; gap: 21px; border-bottom: 1px solid var(--line); margin: -2px 0 23px; }
 .auth-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid var(--line); margin: -2px 0 23px; }
 .auth-heading-row .subheading { margin: 0 0 15px; }
@@ -161,7 +162,28 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
 .google-button:disabled { cursor: not-allowed; opacity: .6; }
 .google-mark { font: 700 15px Arial, sans-serif; color: #4285f4; }
 .account-heading { display: flex; justify-content: space-between; align-items: center; gap: 15px; border-bottom: 1px solid var(--line); padding-bottom: 21px; }
-.account-heading h2 { color: var(--ink); font-size: 17px; font-weight: 500; margin: 0; }
+.account-heading h2 { color: var(--ink); font: 500 27px 'Playfair Display', Georgia, serif; margin: 0; }
+.account-heading .service-type { overflow-wrap: anywhere; }
+.account-past-bookings { margin-top: 22px; border-block: 1px solid var(--line); }
+.account-past-bookings summary { padding: 16px 0; color: var(--deep-blue); font-size: 13px; font-weight: 600; cursor: pointer; }
+.account-past-bookings .booking-list { padding-bottom: 8px; }
+.account-muted { margin: 0 0 16px; color: var(--muted); font-size: 12px; }
+.account-settings { margin-top: 28px; padding-top: 23px; border-top: 1px solid var(--line); }
+.account-settings > .subheading { margin-bottom: 17px; }
+.account-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.account-section-heading .subheading { margin: 0 0 15px; }
+.account-settings-form { display: grid; gap: 13px; max-width: 500px; }
+.account-settings-form > label:not(.account-preference) { display: grid; gap: 6px; color: #526F88; font-size: 11px; }
+.account-settings-form input:not([type="checkbox"]) { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: white; font: inherit; font-size: 12px; }
+.account-settings-form input:focus { border-color: var(--dusky-blue); outline: 2px solid #E5EBEF; }
+.account-settings-form .button { justify-self: start; margin-top: 3px; }
+.account-preference { display: flex; align-items: center; gap: 9px; color: var(--ink); font-size: 12px; }
+.account-preference input { accent-color: var(--dusky-blue); }
+.account-coach-photo { display: flex; align-items: center; gap: 18px; }
+.account-coach-photo > img { width: 96px; height: 96px; border-radius: 50%; border: 1px solid var(--line); object-fit: cover; background: var(--cream); }
+.account-coach-photo label { display: grid; gap: 7px; color: #526F88; font-size: 11px; }
+.account-coach-photo input { max-width: 260px; font-size: 11px; }
+.account-coach-photo .form-hint { margin: 6px 0; }
 .subheading { color: var(--ink); font: 500 23px 'Playfair Display', Georgia, serif; margin: 24px 0 12px; }
 .booking-row { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 17px 0; border-top: 1px solid var(--line); }
 .booking-row h3 { font-size: 18px; }
@@ -292,11 +314,13 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
   .coach-divider h2 { font-size: 21px; }
   .card-index { margin-bottom: 22px; }
   .auth-card, .account-card { padding: 23px 19px; }
+  .account-heading h2 { font-size: 23px; }
   .manager-layout, .manager-two-panels { grid-template-columns: 1fr; }
   .manager-list-panel, .manager-form { padding: 18px; }
   .override-form { grid-template-columns: 1fr; padding: 17px; }
   .override-heading { display: block; }
   .override-heading > p { margin-top: 13px; }
   .booking-row { align-items: flex-start; }
+  .account-coach-photo { align-items: flex-start; flex-direction: column; }
   .site-footer { align-items: flex-start; flex-direction: column; gap: 10px; padding: 28px 20px; }
 }

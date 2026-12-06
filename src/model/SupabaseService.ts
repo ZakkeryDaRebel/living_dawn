@@ -5,6 +5,7 @@ import { Service } from './Service'
 import type { ServiceFactory } from './ServiceFactory'
 import type {
   AvailabilityOverride,
+  AccountProfile,
   Booking,
   CoachProfile,
   ManagerAccess,
@@ -180,11 +181,101 @@ export class SupabaseService extends Service {
 
   async getMyBookings(): Promise<Booking[]> {
     const { data, error } = await this.supabase.from('bookings')
-      .select('id,status,subtotal_cents,total_cents,currency,created_at,session:sessions(id,starts_at,ends_at,service:services(name))')
+      .select('id,status,subtotal_cents,total_cents,currency,created_at,hold_expires_at,session:sessions(id,starts_at,ends_at,service:services(name))')
       .neq('status', 'cancelled')
       .order('created_at', { ascending: false })
     if (error) throw error
     return data as unknown as Booking[]
+  }
+
+  async getMyAccountProfile(): Promise<AccountProfile | null> {
+    const { data: { user }, error: authError } = await this.supabase.auth.getUser()
+    if (authError) throw authError
+    if (!user) return null
+
+    const [profileResult, coachResult] = await Promise.all([
+      this.supabase.from('profiles')
+        .select('full_name,phone,booking_notifications_enabled,email_list_enabled')
+        .eq('id', user.id).maybeSingle(),
+      this.supabase.from('coaches')
+        .select('profile_image_url').eq('profile_id', user.id).maybeSingle(),
+    ])
+    if (profileResult.error) throw profileResult.error
+    if (coachResult.error) throw coachResult.error
+    if (!profileResult.data) return null
+    return {
+      user_id: user.id,
+      full_name: String(profileResult.data.full_name ?? ''),
+      phone: profileResult.data.phone as string | null,
+      booking_notifications_enabled: Boolean(profileResult.data.booking_notifications_enabled),
+      email_list_enabled: Boolean(profileResult.data.email_list_enabled),
+      is_coach: Boolean(coachResult.data),
+      profile_image_url: coachResult.data?.profile_image_url as string | null ?? null,
+    }
+  }
+
+  async updateMyAccountSettings(settings: {
+    full_name: string
+    phone: string | null
+    booking_notifications_enabled: boolean
+    email_list_enabled: boolean
+  }): Promise<void> {
+    const { error } = await this.supabase.rpc('update_my_account_settings', {
+      requested_full_name: settings.full_name,
+      requested_phone: settings.phone,
+      requested_booking_notifications_enabled: settings.booking_notifications_enabled,
+      requested_email_list_enabled: settings.email_list_enabled,
+    })
+    if (error) throw error
+  }
+
+  async uploadMyCoachProfilePhoto(file: File): Promise<void> {
+    const { data: { user }, error: authError } = await this.supabase.auth.getUser()
+    if (authError) throw authError
+    if (!user) throw new Error('Sign in to change your coach profile photo.')
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Choose a JPEG, PNG, or WebP profile photo.')
+    if (file.size > 10 * 1024 * 1024) throw new Error('The profile photo must be 10 MB or smaller.')
+
+    const currentProfile = await this.getMyAccountProfile()
+    if (!currentProfile?.is_coach) throw new Error('Only coaches can change a coach profile photo.')
+    const extension = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp'
+    const path = `${user.id}/${crypto.randomUUID()}.${extension}`
+    const bucket = this.supabase.storage.from('coach-portraits')
+    const { error: uploadError } = await bucket.upload(path, file, { contentType: file.type, upsert: false })
+    if (uploadError) throw uploadError
+
+    const publicUrl = bucket.getPublicUrl(path).data.publicUrl
+    const { error: updateError } = await this.supabase.rpc('update_my_coach_profile_photo', { requested_photo_url: publicUrl })
+    if (updateError) {
+      await bucket.remove([path])
+      throw updateError
+    }
+    await this.removeStoredCoachPhoto(currentProfile.profile_image_url, user.id)
+  }
+
+  async removeMyCoachProfilePhoto(): Promise<void> {
+    const { data: { user }, error: authError } = await this.supabase.auth.getUser()
+    if (authError) throw authError
+    if (!user) throw new Error('Sign in to change your coach profile photo.')
+    const currentProfile = await this.getMyAccountProfile()
+    if (!currentProfile?.is_coach) throw new Error('Only coaches can change a coach profile photo.')
+    const { error } = await this.supabase.rpc('update_my_coach_profile_photo', { requested_photo_url: null })
+    if (error) throw error
+    await this.removeStoredCoachPhoto(currentProfile.profile_image_url, user.id)
+  }
+
+  private async removeStoredCoachPhoto(photoUrl: string | null, userId: string): Promise<void> {
+    if (!photoUrl) return
+    try {
+      const pathname = new URL(photoUrl).pathname
+      const bucketPrefix = '/storage/v1/object/public/coach-portraits/'
+      if (!pathname.startsWith(bucketPrefix)) return
+      const path = decodeURIComponent(pathname.slice(bucketPrefix.length))
+      if (path.split('/')[0] !== userId) return
+      await this.supabase.storage.from('coach-portraits').remove([path])
+    } catch {
+      // A stale or externally hosted portrait should not undo the saved profile change.
+    }
   }
 
   async cancelMyBooking(bookingId: string): Promise<void> {

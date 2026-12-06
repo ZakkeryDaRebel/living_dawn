@@ -1,20 +1,48 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { defaultAccountPresenterFactory, type AccountPresenterFactory } from '../presenter/AccountPresenter'
-import type { Booking } from '../model/types'
+import type { AccountProfile, Booking } from '../model/types'
 import { useSupabaseConnection } from './userInfo/UserInfoHooks'
 import { deleteAccountPhrase } from '../../supabase/functions/_shared/deleteAccountConfirmation'
 
 type AuthMode = 'sign-in' | 'sign-up' | 'magic-link' | 'forgot-password'
 
-function isCancellable(booking: Booking): boolean {
-  return (booking.status === 'pending_payment' || booking.status === 'confirmed')
-    && Boolean(booking.session && new Date(booking.session.starts_at).getTime() > Date.now())
+function currentTimeMillis(): number {
+  return Date.now()
+}
+
+function isCancellable(booking: Booking, now: number): boolean {
+  return (booking.status === 'confirmed'
+    || (booking.status === 'pending_payment' && (!booking.hold_expires_at || new Date(booking.hold_expires_at).getTime() > now)))
+    && Boolean(booking.session && new Date(booking.session.starts_at).getTime() > now)
+}
+
+function isUpcomingBooking(booking: Booking, now: number): boolean {
+  const active = booking.status === 'confirmed'
+    || (booking.status === 'pending_payment' && (!booking.hold_expires_at || new Date(booking.hold_expires_at).getTime() > now))
+  return active && Boolean(booking.session && new Date(booking.session.starts_at).getTime() > now)
+}
+
+function BookingRows({ bookings, cancellingBookingId, disabled, now, onCancel }: {
+  bookings: Booking[]
+  cancellingBookingId: string | null
+  disabled: boolean
+  now: number
+  onCancel: (bookingId: string) => void
+}) {
+  return <div className="booking-list">{bookings.map((booking) => <article className="booking-row" key={booking.id}>
+    <div><p className="service-type">{booking.status.replaceAll('_', ' ')}</p><h3>{booking.session?.service?.name ?? 'Session'}</h3><p>{booking.session ? new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(booking.session.starts_at)) : 'Time to be confirmed'}</p>
+      {isCancellable(booking, now) && <button className="text-button danger-link" type="button" disabled={cancellingBookingId === booking.id || disabled} onClick={() => onCancel(booking.id)}>{cancellingBookingId === booking.id ? 'Cancelling…' : 'Cancel booking'}</button>}
+    </div>
+    <strong>{new Intl.NumberFormat('en-US', { style: 'currency', currency: booking.currency }).format(booking.total_cents / 100)}</strong>
+  </article>)}</div>
 }
 
 export function AccountPage({ presenterFactory = defaultAccountPresenterFactory }: { presenterFactory?: AccountPresenterFactory } = {}) {
   const isSupabaseConfigured = useSupabaseConnection()
   const [email, setEmail] = useState<string | null>(null)
+  const [profile, setProfile] = useState<AccountProfile | null>(null)
   const [bookings, setBookings] = useState<Booking[]>([])
+  const [now, setNow] = useState(0)
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -28,6 +56,13 @@ export function AccountPage({ presenterFactory = defaultAccountPresenterFactory 
   const [deletionOpen, setDeletionOpen] = useState(false)
   const [deletionConfirmation, setDeletionConfirmation] = useState('')
   const [deletingAccount, setDeletingAccount] = useState(false)
+  const [profileSaving, setProfileSaving] = useState(false)
+  const [profilePhotoSaving, setProfilePhotoSaving] = useState(false)
+  const [profileName, setProfileName] = useState('')
+  const [profilePhone, setProfilePhone] = useState('')
+  const [bookingNotifications, setBookingNotifications] = useState(false)
+  const [emailList, setEmailList] = useState(false)
+  const [passwordChangeOpen, setPasswordChangeOpen] = useState(false)
   const presenter = useMemo(() => presenterFactory({
     showEmail: (nextEmail) => {
       setEmail(nextEmail)
@@ -36,8 +71,18 @@ export function AccountPage({ presenterFactory = defaultAccountPresenterFactory 
         setDeletionConfirmation('')
       }
     },
-    showBookings: setBookings,
+    showBookings: (nextBookings) => { setBookings(nextBookings); setNow(currentTimeMillis()) },
+    showAccountProfile: (nextProfile) => {
+      setProfile(nextProfile)
+      if (!nextProfile) return
+      setProfileName(nextProfile.full_name)
+      setProfilePhone(nextProfile.phone ?? '')
+      setBookingNotifications(nextProfile.booking_notifications_enabled)
+      setEmailList(nextProfile.email_list_enabled)
+    },
     showLoading: setLoading,
+    showProfileSaving: setProfileSaving,
+    showProfilePhotoSaving: setProfilePhotoSaving,
     showMessage: setMessage,
     showError: setError,
     showPasswordResetForm: setPasswordReset,
@@ -46,6 +91,17 @@ export function AccountPage({ presenterFactory = defaultAccountPresenterFactory 
   }), [presenterFactory])
 
   useEffect(() => presenter.initialize(), [presenter])
+  useEffect(() => {
+    const timer = setInterval(() => setNow(currentTimeMillis()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const upcomingBookings = bookings
+    .filter((booking) => isUpcomingBooking(booking, now))
+    .sort((a, b) => a.session!.starts_at.localeCompare(b.session!.starts_at))
+  const pastBookings = bookings
+    .filter((booking) => !isUpcomingBooking(booking, now))
+    .sort((a, b) => (b.session?.starts_at ?? '').localeCompare(a.session?.starts_at ?? ''))
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -88,14 +144,71 @@ export function AccountPage({ presenterFactory = defaultAccountPresenterFactory 
           <button className="button button-dark form-submit" type="submit">Update password <span aria-hidden="true">↗</span></button>
         </form>
       </div> : email ? <div className="account-card">
-        <div className="account-heading"><div><p className="service-type">SIGNED IN AS</p><h2>{email}</h2></div><button className="text-button" type="button" onClick={() => void presenter.signOut()}>Sign out</button></div>
+        <div className="account-heading"><div><p className="service-type">SIGNED IN AS {email}</p><h2>Welcome, {profile?.full_name || email}</h2></div><button className="text-button" type="button" onClick={() => void presenter.signOut()}>Sign out</button></div>
         <h3 className="subheading">Your bookings</h3>
-        {loading ? <p className="loading-state">Loading your bookings…</p> : bookings.length ? <div className="booking-list">{bookings.map((booking) => <article className="booking-row" key={booking.id}>
-          <div><p className="service-type">{booking.status.replaceAll('_', ' ')}</p><h3>{booking.session?.service?.name ?? 'Session'}</h3><p>{booking.session ? new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(booking.session.starts_at)) : 'Time to be confirmed'}</p>
-            {isCancellable(booking) && <button className="text-button danger-link" type="button" disabled={cancellingBookingId === booking.id || deletingAccount} onClick={() => void presenter.cancelBooking(booking.id)}>{cancellingBookingId === booking.id ? 'Cancelling…' : 'Cancel booking'}</button>}
+        {loading ? <p className="loading-state">Loading your account…</p> : upcomingBookings.length ? <BookingRows bookings={upcomingBookings} cancellingBookingId={cancellingBookingId} disabled={deletingAccount} now={now} onCancel={(bookingId) => void presenter.cancelBooking(bookingId)} /> : <div className="empty-state compact"><h3>No upcoming bookings.</h3><p>When you’re ready, we’ll save your spot here.</p><a className="text-link" href="#services">Browse the calendar →</a></div>}
+        <details className="account-past-bookings">
+          <summary>Past bookings ({pastBookings.length})</summary>
+          {loading ? <p className="loading-state">Loading past bookings…</p> : pastBookings.length ? <BookingRows bookings={pastBookings} cancellingBookingId={cancellingBookingId} disabled={deletingAccount} now={now} onCancel={(bookingId) => void presenter.cancelBooking(bookingId)} /> : <p className="account-muted">No past bookings yet.</p>}
+        </details>
+
+        <section className="account-settings" aria-labelledby="account-settings-heading">
+          <h3 id="account-settings-heading" className="subheading">Account information and preferences</h3>
+          {loading || !profile ? <p className="loading-state">Loading your account details…</p> : <form className="account-settings-form" onSubmit={(event) => {
+            event.preventDefault()
+            setError('')
+            setMessage('')
+            void presenter.saveAccountSettings({
+              full_name: profileName,
+              phone: profilePhone,
+              booking_notifications_enabled: bookingNotifications,
+              email_list_enabled: emailList,
+            })
+          }}>
+            <label>Full name<input required autoComplete="name" value={profileName} onChange={(event) => setProfileName(event.target.value)} /></label>
+            <label>Phone number<input type="tel" autoComplete="tel" value={profilePhone} onChange={(event) => setProfilePhone(event.target.value)} /></label>
+            <label className="account-preference"><input type="checkbox" checked={bookingNotifications} onChange={(event) => setBookingNotifications(event.target.checked)} /> Email notifications about my bookings</label>
+            <label className="account-preference"><input type="checkbox" checked={emailList} onChange={(event) => setEmailList(event.target.checked)} /> Join the Living Dawn email list</label>
+            <button className="button button-dark" type="submit" disabled={profileSaving || deletingAccount}>{profileSaving ? 'Saving…' : 'Save account details'}</button>
+          </form>}
+        </section>
+
+        <section className="account-settings">
+          <div className="account-section-heading"><h3 className="subheading">Password</h3><button className="text-button" type="button" onClick={() => setPasswordChangeOpen((open) => !open)}>{passwordChangeOpen ? 'Cancel' : 'Change password'}</button></div>
+          {passwordChangeOpen && <form className="account-settings-form" onSubmit={(event) => {
+            event.preventDefault()
+            setError('')
+            setMessage('')
+            void presenter.changePassword(password, confirmPassword).then((saved) => {
+              if (saved) {
+                setPassword('')
+                setConfirmPassword('')
+                setPasswordChangeOpen(false)
+              }
+            })
+          }}>
+            <label>New password<input required minLength={8} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+            <label>Confirm new password<input required minLength={8} type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>
+            <button className="button button-dark" type="submit" disabled={deletingAccount}>Update password</button>
+          </form>}
+        </section>
+
+        {profile?.is_coach && <section className="account-settings">
+          <h3 className="subheading">Coach profile photo</h3>
+          <div className="account-coach-photo">
+            <img src={profile.profile_image_url || '/Living Dawn Logo.png'} alt={profile.profile_image_url ? `${profile.full_name} profile` : 'Living Dawn logo'} />
+            <div><label>Choose a new photo<input type="file" accept="image/jpeg,image/png,image/webp" disabled={profilePhotoSaving || deletingAccount} onChange={(event) => {
+              const file = event.currentTarget.files?.[0]
+              const input = event.currentTarget
+              if (!file) return
+              setError('')
+              setMessage('')
+              void presenter.changeCoachProfilePhoto(file).then((saved) => { if (saved) input.value = '' })
+            }} /></label><p className="form-hint">JPEG, PNG, or WebP · up to 10 MB</p>
+              {profile.profile_image_url && <button className="text-button danger-link" type="button" disabled={profilePhotoSaving || deletingAccount} onClick={() => void presenter.removeCoachProfilePhoto()}>{profilePhotoSaving ? 'Saving…' : 'Remove current photo'}</button>}
+            </div>
           </div>
-          <strong>{new Intl.NumberFormat('en-US', { style: 'currency', currency: booking.currency }).format(booking.total_cents / 100)}</strong>
-        </article>)}</div> : <div className="empty-state compact"><h3>No bookings yet.</h3><p>When you’re ready, we’ll save your spot here.</p><a className="text-link" href="#services">Browse the calendar →</a></div>}
+        </section>}
         <div className="account-danger-zone">
           {!deletionOpen ? <button className="text-button danger-link" type="button" disabled={deletingAccount} onClick={() => { setDeletionConfirmation(''); setDeletionOpen(true) }}>Delete account</button> : <div className="account-delete-panel">
             <h3>Delete your account</h3>

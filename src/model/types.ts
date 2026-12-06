@@ -46,12 +46,23 @@ export type Booking = {
   total_cents: number
   currency: string
   created_at: string
+  hold_expires_at?: string | null
   session: {
     id: string
     starts_at: string
     ends_at: string
     service: { name: string } | null
   } | null
+}
+
+export type AccountProfile = {
+  user_id: string
+  full_name: string
+  phone: string | null
+  booking_notifications_enabled: boolean
+  email_list_enabled: boolean
+  is_coach: boolean
+  profile_image_url: string | null
 }
 
 export type AuthSession = {

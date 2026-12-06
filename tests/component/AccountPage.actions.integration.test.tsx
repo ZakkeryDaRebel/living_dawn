@@ -49,7 +49,7 @@ describe('AccountPage booking cancellation and account deletion', () => {
 
     renderAccount(instance(backend))
     fireEvent.click(screen.getByRole('button', { name: 'Enable auth' }))
-    expect(await screen.findByRole('heading', { name: email })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: `Welcome, ${email}` })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Cancel booking' })).toHaveLength(1)
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel booking' }))
@@ -69,7 +69,7 @@ describe('AccountPage booking cancellation and account deletion', () => {
 
     renderAccount(instance(backend))
     fireEvent.click(screen.getByRole('button', { name: 'Enable auth' }))
-    await screen.findByRole('heading', { name: email })
+    await screen.findByRole('heading', { name: `Welcome, ${email}` })
     fireEvent.click(screen.getByRole('button', { name: 'Delete account' }))
     const confirm = screen.getByRole('button', { name: 'Confirm delete account' })
     expect(confirm).toBeDisabled()

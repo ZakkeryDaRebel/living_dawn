@@ -63,7 +63,7 @@ begin
         and existing.starts_at < new.ends_at
         and existing.ends_at > new.starts_at
     ) then
-      raise exception 'This coach already has an open session scheduled during that time.' using errcode = '23P01';
+      raise exception 'You already have an open session scheduled during that time.' using errcode = '23P01';
     end if;
   end if;
 

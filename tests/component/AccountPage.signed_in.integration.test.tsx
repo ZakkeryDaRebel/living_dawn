@@ -56,13 +56,13 @@ describe('AccountPage signed-in integration', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('You’re signed in.')
     authCallback?.('SIGNED_IN', 'customer@livingdawn.test')
-    expect(await screen.findByRole('heading', { name: 'customer@livingdawn.test' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Welcome, customer@livingdawn.test' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Slow Flow Yoga' })).toBeInTheDocument()
     expect(screen.getByText('$18.00')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Create an account' })).toBeInTheDocument())
-    expect(screen.queryByRole('heading', { name: 'customer@livingdawn.test' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Welcome, customer@livingdawn.test' })).not.toBeInTheDocument()
   })
 
   it('shows the email verification notice after registration without an immediate session', async () => {
