@@ -139,6 +139,20 @@ export type ManagerDashboardData = {
   sessions: Session[]
   weeklyAvailability: WeeklyAvailability[]
   overrides: AvailabilityOverride[]
+  sessionBookings?: ManagedSessionBooking[]
+}
+
+export type ManagedSessionBooking = {
+  session_id: string
+  service_name: string
+  starts_at: string
+  ends_at: string
+  location: string | null
+  booking_count: number
+  booking_id: string
+  customer_name: string
+  contact_email: string | null
+  contact_phone: string | null
 }
 
 export const emptyManagerDashboard: ManagerDashboardData = {

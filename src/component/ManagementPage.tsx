@@ -12,13 +12,14 @@ import type {
   CoachProfile,
   ManagerAccess,
   ManagerDashboardData,
+  ManagedSessionBooking,
   ServiceListing,
   Session,
   WeeklyAvailability,
 } from '../model/types'
 import { emptyManagerDashboard, serviceCategories } from '../model/types'
 
-type TabKey = 'services' | 'sessions' | 'hours'
+type TabKey = 'services' | 'sessions' | 'bookings' | 'hours'
 const emptyService: ServiceFormInput = { name: '', description: '', type: 'group_class', category: 'other', price: '', duration: '60', published: false, active: true }
 const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -50,6 +51,7 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
   const [serviceImageFiles, setServiceImageFiles] = useState<File[]>([])
   const [serviceImageInputKey, setServiceImageInputKey] = useState(0)
   const [selectedServiceId, setSelectedServiceId] = useState('')
+  const [selectedBookingSessionId, setSelectedBookingSessionId] = useState('')
   const [sessionStart, setSessionStart] = useState('')
   const [sessionEnd, setSessionEnd] = useState('')
   const [sessionLocation, setSessionLocation] = useState('')
@@ -78,6 +80,23 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
   }), [presenterFactory])
 
   useEffect(() => presenter.initialize(), [presenter])
+
+  const bookingSessions = useMemo(() => {
+    const grouped = new Map<string, { id: string; serviceName: string; startsAt: string; bookingCount: number; rows: ManagedSessionBooking[] }>()
+    for (const booking of data.sessionBookings ?? []) {
+      const existing = grouped.get(booking.session_id)
+      if (existing) existing.rows.push(booking)
+      else grouped.set(booking.session_id, {
+        id: booking.session_id,
+        serviceName: booking.service_name,
+        startsAt: booking.starts_at,
+        bookingCount: booking.booking_count,
+        rows: [booking],
+      })
+    }
+    return [...grouped.values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+  }, [data.sessionBookings])
+  const selectedBookingSession = bookingSessions.find((session) => session.id === selectedBookingSessionId)
 
   function beginServiceEdit(service: ServiceListing) {
     setEditingServiceId(service.id)
@@ -182,6 +201,7 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
       <div className="manager-tabs" role="tablist" aria-label="Coach management">
         <button className={tab === 'services' ? 'manager-tab active' : 'manager-tab'} type="button" onClick={() => setTab('services')}>Services</button>
         <button className={tab === 'sessions' ? 'manager-tab active' : 'manager-tab'} type="button" onClick={() => setTab('sessions')}>Sessions</button>
+        <button className={tab === 'bookings' ? 'manager-tab active' : 'manager-tab'} type="button" onClick={() => setTab('bookings')}>Bookings</button>
         <button className={tab === 'hours' ? 'manager-tab active' : 'manager-tab'} type="button" onClick={() => setTab('hours')}>Work hours &amp; time off</button>
       </div>
 
@@ -238,6 +258,37 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
           {!data.sessions.length ? <p className="manager-empty">No sessions yet. Add one using the form.</p> : <div className="managed-session-list">{data.sessions.map((session) => <ManagedSessionRow key={session.id} session={session} serviceName={data.services.find((service) => service.id === session.service_id)?.name ?? 'Service'} busy={busy} onSave={(changes) => void presenter.updateSession(session.id, { ...changes, serviceId: session.service_id })} />)}</div>}
         </div>
       </div>}
+
+      {tab === 'bookings' && <section className="manager-bookings">
+        <div className="manager-list-panel">
+          <div className="manager-panel-heading"><div><h2>Session bookings</h2><p className="manager-help">Choose a public upcoming session with more than one booking.</p></div></div>
+          {bookingSessions.length ? <>
+            <label className="manager-booking-picker">Session<select aria-label="Choose session bookings" value={selectedBookingSessionId} onChange={(event) => setSelectedBookingSessionId(event.target.value)}>
+              <option value="">Choose a session</option>
+              {bookingSessions.map((session) => <option key={session.id} value={session.id}>
+                {session.serviceName} · {localTimeLabel(session.startsAt)} · {session.bookingCount} bookings
+              </option>)}
+            </select></label>
+            {selectedBookingSession ? <>
+              <div className="manager-booking-session-heading">
+                <h3>{selectedBookingSession.serviceName}</h3>
+                <p>{localTimeLabel(selectedBookingSession.startsAt)} – {new Intl.DateTimeFormat('en-US', { timeStyle: 'short' }).format(new Date(selectedBookingSession.rows[0].ends_at))}</p>
+                {selectedBookingSession.rows[0].location && <p>{selectedBookingSession.rows[0].location}</p>}
+                <p>{selectedBookingSession.bookingCount} non-cancelled bookings</p>
+              </div>
+              <div className="manager-booking-roster">
+                {selectedBookingSession.rows.map((booking) => <article className="manager-booking-person" key={booking.booking_id}>
+                  <strong>{booking.customer_name}</strong>
+                  {booking.contact_email && <p>Email: <a href={`mailto:${booking.contact_email}`}>{booking.contact_email}</a></p>}
+                  {booking.contact_phone && <p>Phone: <a href={`tel:${booking.contact_phone}`}>{booking.contact_phone}</a></p>}
+                  {!booking.contact_email && !booking.contact_phone && <p className="manager-help">No contact details were shared for booking notifications.</p>}
+                </article>)}
+              </div>
+              <p className="manager-help">Email or phone is shown only when the customer opted in to notifications through that channel.</p>
+            </> : <p className="manager-empty">Choose a session to see its bookings.</p>}
+          </> : <p className="manager-empty">No public upcoming sessions have more than one non-cancelled booking yet.</p>}
+        </div>
+      </section>}
 
       {tab === 'hours' && <div className="hours-layout">
         <div className="manager-two-panels">

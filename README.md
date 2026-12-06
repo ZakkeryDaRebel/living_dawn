@@ -65,7 +65,9 @@ The account page supports email/password registration and login, email verificat
 Keep the Resend API key in Supabase's SMTP password setting. Never add it to `config.public.json` or frontend code. Actual delivery volume is subject to Resend account limits and Supabase Auth rate limits.
 
 TODO:
+
 - [ ] Purchase a domain for Living Dawn, optionally use an `auth` subdomain for authentication email, verify it in Resend, add the required DNS records, and set the verified From address in Supabase SMTP settings. A mailbox is only needed if replies should be received.
+- [ ] ChatGPT's Phase 6 of setting up Stripe
 
 ## Coach and admin access
 

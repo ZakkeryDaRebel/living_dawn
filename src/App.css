@@ -209,6 +209,17 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
 .manager-tab.active { color: var(--ink); border-bottom: 2px solid var(--dawn-peach); font-weight: 700; }
 .manager-layout, .manager-two-panels { display: grid; grid-template-columns: minmax(250px, .8fr) minmax(360px, 1.2fr); align-items: start; gap: 18px; }
 .manager-two-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.manager-bookings { max-width: 900px; }
+.manager-booking-picker { display: grid; gap: 7px; max-width: 500px; margin: 18px 0; color: #526F88; font-size: 11px; }
+.manager-booking-picker select { width: 100%; padding: 11px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: white; font: inherit; }
+.manager-booking-session-heading { padding: 15px 0; border-bottom: 1px solid var(--line); }
+.manager-booking-session-heading h3 { margin: 0 0 5px; color: var(--ink); font: 500 21px 'Playfair Display', Georgia, serif; }
+.manager-booking-session-heading p { margin: 4px 0; color: var(--muted); font-size: 11px; }
+.manager-booking-roster { display: grid; }
+.manager-booking-person { display: grid; gap: 5px; padding: 15px 0; border-bottom: 1px solid var(--line); }
+.manager-booking-person > strong { color: var(--ink); font-size: 12px; }
+.manager-booking-person p { margin: 0; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.manager-booking-person a { color: var(--deep-blue); }
 .manager-list-panel, .manager-form { border: 1px solid var(--line); border-radius: 11px; padding: 23px; background: var(--paper); }
 .manager-panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 15px; }
 .manager-panel-heading h2, .manager-form > h2 { color: var(--ink); font: 500 22px 'Playfair Display', Georgia, serif; margin: 0; }

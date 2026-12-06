@@ -10,6 +10,7 @@ import type {
   CoachProfile,
   ManagerAccess,
   ManagerDashboardData,
+  ManagedSessionBooking,
   PodcastEpisode,
   ServiceListing,
   Session,
@@ -370,7 +371,16 @@ export class SupabaseService extends Service {
       sessions,
       weeklyAvailability: weeklyResult.data as WeeklyAvailability[],
       overrides: overrideResult.data as AvailabilityOverride[],
+      sessionBookings: await this.getManagedSessionBookings(coachId),
     }
+  }
+
+  async getManagedSessionBookings(coachId: string): Promise<ManagedSessionBooking[]> {
+    const { data, error } = await this.supabase.rpc('get_managed_session_bookings', {
+      requested_coach_id: coachId,
+    })
+    if (error) throw error
+    return data as ManagedSessionBooking[]
   }
 
   async createManagedService(coachId: string, service: Omit<ServiceListing, 'id' | 'coach_id' | 'sessions' | 'photos'> & { is_published: boolean; is_active: boolean }): Promise<string> {
