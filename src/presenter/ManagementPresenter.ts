@@ -80,6 +80,7 @@ const validOverrideTypes = new Set<AvailabilityOverride['override_type']>(['remo
 export class ManagementPresenter extends Presenter<ManagementPageView, ManagementBackend> {
   private access: ManagerAccess = { userId: null, coachId: null, isCoach: false, isAdmin: false }
   private selectedCoachId: string | null = null
+  private dashboard: ManagerDashboardData = emptyManagerDashboard
 
   constructor(view: ManagementPageView, serviceFactory: ServiceFactory<ManagementBackend> = supabaseServiceFactory) {
     super(view, serviceFactory)
@@ -100,8 +101,9 @@ export class ManagementPresenter extends Presenter<ManagementPageView, Managemen
       this.view.showAccess(this.access)
       if (!this.access.isCoach && !this.access.isAdmin) {
         this.selectedCoachId = null
+        this.dashboard = emptyManagerDashboard
         this.view.showSelectedCoach('')
-        this.view.showDashboard(emptyManagerDashboard)
+        this.view.showDashboard(this.dashboard)
         return
       }
 
@@ -116,8 +118,10 @@ export class ManagementPresenter extends Presenter<ManagementPageView, Managemen
         ?? (this.access.isCoach ? this.access.coachId : options[0]?.profile_id)
       this.selectedCoachId = selected ?? null
       this.view.showSelectedCoach(this.selectedCoachId ?? '')
-      if (this.selectedCoachId) this.view.showDashboard(await this.service.getManagerDashboard(this.selectedCoachId))
-      else this.view.showDashboard(emptyManagerDashboard)
+      this.dashboard = this.selectedCoachId
+        ? await this.service.getManagerDashboard(this.selectedCoachId)
+        : emptyManagerDashboard
+      this.view.showDashboard(this.dashboard)
     }, () => this.view.showBusy(false), 'Coach Studio')
   }
 
@@ -174,12 +178,14 @@ export class ManagementPresenter extends Presenter<ManagementPageView, Managemen
   async createSession(input: SessionFormInput): Promise<void> {
     const session = this.toSession(input)
     if (!session) return
+    if (!this.validateSessionSchedule(session, undefined, true)) return
     await this.run(() => this.service.createManagedSession(session), 'Session added to the calendar.')
   }
 
   async updateSession(id: string, input: SessionFormInput): Promise<void> {
     const session = this.toSession(input)
     if (!session) return
+    if (!this.validateSessionSchedule(session, id, false)) return
     const changes = {
       starts_at: session.starts_at,
       ends_at: session.ends_at,
@@ -262,6 +268,39 @@ export class ManagementPresenter extends Presenter<ManagementPageView, Managemen
       status: input.status,
       price_override_cents: priceOverride,
     }
+  }
+
+  private validateSessionSchedule(session: NewSession, excludeSessionId: string | undefined, creating: boolean): boolean {
+    if (!this.access.isCoach && !this.access.isAdmin) return true
+
+    const service = this.dashboard.services.find((candidate) => candidate.id === session.service_id)
+    if ((creating || session.status === 'open') && !service?.is_active) {
+      this.invalid('Choose an active service before scheduling a session.')
+      return false
+    }
+    if (service?.service_type === 'appointment' && session.capacity !== 1) {
+      this.invalid('Appointment sessions must have a capacity of 1.')
+      return false
+    }
+    if (session.status !== 'open') return true
+
+    const start = new Date(session.starts_at).getTime()
+    const end = new Date(session.ends_at).getTime()
+    if (start <= Date.now()) {
+      this.invalid('Schedule open sessions for a future date and time.')
+      return false
+    }
+    const overlaps = this.dashboard.sessions.some((existing) =>
+      existing.id !== excludeSessionId
+      && existing.status === 'open'
+      && start < new Date(existing.ends_at).getTime()
+      && end > new Date(existing.starts_at).getTime(),
+    )
+    if (overlaps) {
+      this.invalid('This coach already has an open session scheduled during that time.')
+      return false
+    }
+    return true
   }
 
   private toWeeklyHours(input: WeeklyHoursFormInput): Omit<WeeklyAvailability, 'id' | 'coach_id'> | null {

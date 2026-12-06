@@ -224,14 +224,14 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
       {tab === 'sessions' && <div className="manager-two-panels">
         <form className="manager-form" onSubmit={createSession}>
           <h2>Add a session</h2>
-          <label>Service<select value={selectedServiceId} onChange={(event) => {
+          <label>Service<select required value={selectedServiceId} onChange={(event) => {
             const service = data.services.find((item) => item.id === event.target.value)
             setSelectedServiceId(event.target.value)
             setSessionCapacity(service?.service_type === 'appointment' ? '1' : '10')
           }}><option value="">Choose a service</option>{data.services.filter((service) => service.is_active).map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}</select></label>
-          <div className="form-two-columns"><label>Starts<input type="datetime-local" value={sessionStart} onChange={(event) => setSessionStart(event.target.value)} /></label><label>Ends<input type="datetime-local" value={sessionEnd} onChange={(event) => setSessionEnd(event.target.value)} /></label></div>
+          <div className="form-two-columns"><label>Starts<input type="datetime-local" required value={sessionStart} onChange={(event) => setSessionStart(event.target.value)} /></label><label>Ends<input type="datetime-local" required value={sessionEnd} onChange={(event) => setSessionEnd(event.target.value)} /></label></div>
           <label>Location<input placeholder="Studio address or video call" value={sessionLocation} onChange={(event) => setSessionLocation(event.target.value)} /></label>
-          <div className="form-two-columns"><label>Capacity<input type="number" value={sessionCapacity} onChange={(event) => setSessionCapacity(event.target.value)} /></label><label>Price override (optional)<input type="number" placeholder="Use service price" value={sessionPrice} onChange={(event) => setSessionPrice(event.target.value)} /></label></div>
+          <div className="form-two-columns"><label>Capacity<input type="number" min="1" step="1" required value={sessionCapacity} onChange={(event) => setSessionCapacity(event.target.value)} /></label><label>Price override (optional)<input type="number" min="0" step="0.01" placeholder="Use service price" value={sessionPrice} onChange={(event) => setSessionPrice(event.target.value)} /></label></div>
           <button className="button button-dark" type="submit" disabled={busy || !data.services.length}>Add session</button>
         </form>
         <div className="manager-list-panel"><div className="manager-panel-heading"><h2>Scheduled sessions</h2></div>
