@@ -32,6 +32,12 @@ describe('SupabaseService integration', () => {
           { id: 'service-b', coach_id: 'coach-b', name: 'B Session', short_description: null, service_type: 'appointment', category: 'health_coaching', base_price_cents: 6500, currency: 'USD', duration_minutes: 60, service_image_paths: [] },
         ]), { status: 200, headers: { 'content-type': 'application/json' } })
       }
+      if (url.pathname.endsWith('/rpc/get_public_session_availability')) {
+        return new Response(JSON.stringify([
+          { session_id: 'session-a1', reserved_seats: 2 },
+          { session_id: 'session-a2', reserved_seats: 0 },
+        ]), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
       return new Response(JSON.stringify([
         { id: 'session-a1', service_id: 'service-a', starts_at: '2030-05-10T16:00:00Z', ends_at: '2030-05-10T17:00:00Z', location: 'Studio', capacity: 10, status: 'open' },
         { id: 'session-a2', service_id: 'service-a', starts_at: '2030-05-17T16:00:00Z', ends_at: '2030-05-17T17:00:00Z', location: null, capacity: 10, status: 'open' },
@@ -39,7 +45,7 @@ describe('SupabaseService integration', () => {
     }
     const result = await serviceWithFetch(fetchMock).getServices()
 
-    expect(requests).toHaveLength(2)
+    expect(requests).toHaveLength(3)
     expect(requests.every((url) => url.hostname === new URL(publicConfig.SUPABASE_DEV_URL).hostname)).toBe(true)
     const serviceRequest = requests.find((url) => url.pathname.endsWith('/services'))!
     const sessionRequest = requests.find((url) => url.pathname.endsWith('/sessions'))!
@@ -49,6 +55,7 @@ describe('SupabaseService integration', () => {
     expect(sessionRequest.searchParams.get('starts_at')).toMatch(/^gte\./)
     expect(result).toHaveLength(2)
     expect(result[0].sessions.map((session) => session.id)).toEqual(['session-a1', 'session-a2'])
+    expect(result[0].sessions.map((session) => session.reserved_seats)).toEqual([2, 0])
     expect(result[1].sessions).toEqual([])
   })
 

@@ -79,7 +79,7 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
     showBookingState: setBookingSession,
   }), [presenterFactory])
 
-  useEffect(() => { void presenter.load() }, [presenter])
+  useEffect(() => presenter.initialize(), [presenter])
 
   const months = useMemo(() => {
     const today = new Date()
@@ -138,13 +138,22 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
         <section className="selected-date-sessions" aria-live="polite">
           <div className="selected-date-heading"><p className="eyebrow">Upcoming sessions</p><h3>{selectedDateLabel || 'No dates available yet'}</h3></div>
           {!selectedSessions.length ? <div className="empty-state compact"><h3>{availableDates.length ? 'Choose a highlighted date.' : 'Nothing on the calendar just yet.'}</h3><p>{availableDates.length ? 'Select a date with a dot to see its sessions.' : 'Check back soon for upcoming classes and one-on-one sessions.'}</p></div> : <div className="calendar-session-list">
-            {selectedSessions.map(({ service, session }) => <article className="calendar-session-row" key={session.id}>
-              <div className="calendar-session-time"><strong>{formatTime(session.starts_at)}</strong><span>{service.name}</span></div>
-              <p>{session.location || 'Location shared after booking'}</p>
-              <button className="button button-outline" type="button" disabled={bookingSession === session.id} onClick={() => void presenter.book(session.id)}>
-                {bookingSession === session.id ? 'Saving…' : 'Reserve a spot'} <span aria-hidden="true">↗</span>
-              </button>
-            </article>)}
+            {selectedSessions.map(({ service, session }) => {
+              const reservedSeats = session.reserved_seats ?? 0
+              const availableSeats = Math.max(0, session.capacity - reservedSeats)
+              const isFull = availableSeats === 0
+              return <article className="calendar-session-row" key={session.id}>
+                <div className="calendar-session-details">
+                  <strong>{service.name}</strong>
+                  <span>{formatTime(session.starts_at)} – {formatTime(session.ends_at)}</span>
+                  <span>{reservedSeats} of {session.capacity} spots booked · {isFull ? 'Fully booked' : `${availableSeats} available`}</span>
+                  <p>{session.location || 'Location shared after booking'}</p>
+                </div>
+                <button className="button button-outline" type="button" disabled={bookingSession === session.id || isFull} onClick={() => void presenter.book(session.id)}>
+                  {bookingSession === session.id ? 'Saving…' : isFull ? 'Fully booked' : 'Reserve a spot'} {!isFull && <span aria-hidden="true">↗</span>}
+                </button>
+              </article>
+            })}
           </div>}
         </section>
       </>}

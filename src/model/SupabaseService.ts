@@ -83,20 +83,39 @@ export class SupabaseService extends Service {
 
   async getServices(): Promise<ServiceListing[]> {
     if (!this.isConfigured()) return getDemoServices()
-    const [servicesResult, sessionsResult] = await Promise.all([
+    const [servicesResult, sessionsResult, availabilityResult] = await Promise.all([
       this.supabase.from('services')
         .select('id,coach_id,name,short_description,service_type,category,base_price_cents,currency,duration_minutes,service_image_paths')
         .eq('is_published', true).eq('is_active', true).order('name'),
       this.supabase.from('sessions')
         .select('id,service_id,starts_at,ends_at,location,capacity,status')
         .eq('status', 'open').gte('starts_at', new Date().toISOString()).order('starts_at'),
+      this.supabase.rpc('get_public_session_availability'),
     ])
     if (servicesResult.error) throw servicesResult.error
     if (sessionsResult.error) throw sessionsResult.error
+    if (availabilityResult.error) throw availabilityResult.error
     const services = (servicesResult.data as Record<string, unknown>[]).map((row) => mapServiceRow(row, this.supabase))
-    const sessions = sessionsResult.data as ServiceListing['sessions']
+    const seatsBySession = new Map(
+      (availabilityResult.data as { session_id: string; reserved_seats: number }[]).map(({ session_id, reserved_seats }) => [session_id, reserved_seats]),
+    )
+    const sessions = (sessionsResult.data as Omit<Session, 'reserved_seats'>[]).map((session) => ({
+      ...session,
+      reserved_seats: seatsBySession.get(session.id) ?? 0,
+    }))
     const sessionsByService = groupByServiceId(sessions)
     return services.map((service) => ({ ...service, sessions: sessionsByService.get(service.id) ?? [] }))
+  }
+
+  onSessionAvailabilityChange(callback: () => void): () => void {
+    const channel = this.supabase.channel('public-session-availability')
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'sessions',
+      }, callback)
+      .subscribe()
+    return () => { void this.supabase.removeChannel(channel) }
   }
 
   async signUp(name: string, email: string, password: string): Promise<boolean> {

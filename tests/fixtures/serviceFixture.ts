@@ -18,6 +18,7 @@ export const serviceFixture: ServiceListing = {
     ends_at: '2030-05-10T17:00:00.000Z',
     location: 'The Sunroom',
     capacity: 10,
+    reserved_seats: 0,
     status: 'open',
   }],
 }

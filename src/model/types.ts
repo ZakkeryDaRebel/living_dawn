@@ -5,6 +5,7 @@ export type Session = {
   ends_at: string
   location: string | null
   capacity: number
+  reserved_seats?: number
   price_override_cents?: number | null
   status: 'open' | 'cancelled' | 'completed'
 }

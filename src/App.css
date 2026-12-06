@@ -65,10 +65,10 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
 .selected-date-heading .eyebrow { margin-bottom: 6px; }
 .selected-date-heading h3 { margin: 0; color: var(--ink); font: 500 27px 'Playfair Display', Georgia, serif; }
 .calendar-session-list { display: grid; gap: 10px; }
-.calendar-session-row { display: grid; grid-template-columns: minmax(150px, .8fr) 1fr auto; align-items: center; gap: 18px; padding: 16px 19px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); }
-.calendar-session-time { display: grid; gap: 4px; color: var(--ink); font-size: 12px; }
-.calendar-session-time span { color: #718493; font-size: 11px; }
-.calendar-session-row > p { margin: 0; color: var(--muted); font-size: 11px; }
+.calendar-session-row { display: grid; grid-template-columns: minmax(190px, 1fr) auto; align-items: center; gap: 18px; padding: 16px 19px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); }
+.calendar-session-details { display: grid; gap: 5px; color: var(--ink); font-size: 12px; }
+.calendar-session-details > span { color: #718493; font-size: 11px; }
+.calendar-session-details > p { margin: 2px 0 0; color: var(--muted); font-size: 11px; }
 .payment-note { color: #718493; font-size: 10px; margin: -18px 0 22px; }
 .demo-banner, .notice-banner, .error-banner { border-radius: 9px; padding: 13px 16px; margin: 0 0 18px; font-size: 12px; line-height: 1.6; }
 .demo-banner { background: #E5EBEF; color: var(--deep-blue); }

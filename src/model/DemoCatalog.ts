@@ -14,7 +14,7 @@ const demoServices: ServiceListing[] = [
     service_type: 'group_class', category: 'yoga_movement', base_price_cents: 1800, currency: 'USD', duration_minutes: 60, photos: [],
     sessions: [1, 4, 7].map((days, index) => ({
       id: `demo-yoga-${index}`, service_id: 'demo-yoga', starts_at: nextDate(days, 9 + (index % 2) * 3).toISOString(),
-      ends_at: nextDate(days, 10 + (index % 2) * 3).toISOString(), location: 'The Sunroom · Salt Lake City', capacity: 10, status: 'open' as const,
+      ends_at: nextDate(days, 10 + (index % 2) * 3).toISOString(), location: 'The Sunroom · Salt Lake City', capacity: 10, reserved_seats: 0, status: 'open' as const,
     })),
   },
   {
@@ -23,7 +23,7 @@ const demoServices: ServiceListing[] = [
     service_type: 'appointment', category: 'health_coaching', base_price_cents: 6500, currency: 'USD', duration_minutes: 60, photos: [],
     sessions: [2, 5].map((days, index) => ({
       id: `demo-coaching-${index}`, service_id: 'demo-coaching', starts_at: nextDate(days, 11 + index * 2).toISOString(),
-      ends_at: nextDate(days, 12 + index * 2).toISOString(), location: 'Online · video call', capacity: 1, status: 'open' as const,
+      ends_at: nextDate(days, 12 + index * 2).toISOString(), location: 'Online · video call', capacity: 1, reserved_seats: 0, status: 'open' as const,
     })),
   },
 ]

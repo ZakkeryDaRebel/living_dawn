@@ -5,7 +5,8 @@ import type { SupabaseService } from '../model/SupabaseService'
 import type { ServiceListing } from '../model/types'
 import { Presenter, type View } from './Presenter'
 
-export type ServiceBackend = ServicePort<SupabaseService, 'getServices' | 'reserveSession'>
+export type ServiceBackend = ServicePort<SupabaseService, 'getServices' | 'reserveSession'> &
+  Partial<Pick<SupabaseService, 'onSessionAvailabilityChange'>>
 
 export interface ServicePageView extends View {
   showLoading(loading: boolean): void
@@ -19,13 +20,23 @@ export class ServicePresenter extends Presenter<ServicePageView, ServiceBackend>
     super(view, serviceFactory)
   }
 
-  async load(): Promise<void> {
-    this.view.showLoading(true)
+  async load(showLoading = true): Promise<void> {
+    if (showLoading) this.view.showLoading(true)
     await this.doFailureReportingOperation(
       async () => this.view.showServices(await this.service.getServices()),
-      () => this.view.showLoading(false),
+      () => { if (showLoading) this.view.showLoading(false) },
       'the calendar',
     )
+  }
+
+  initialize(): () => void {
+    const unsubscribe = this.service.onSessionAvailabilityChange?.(() => { void this.load(false) })
+    const refreshTimer = setInterval(() => { void this.load(false) }, 30_000)
+    void this.load()
+    return () => {
+      unsubscribe?.()
+      clearInterval(refreshTimer)
+    }
   }
 
   async book(sessionId: string): Promise<void> {

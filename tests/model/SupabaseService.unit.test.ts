@@ -136,9 +136,9 @@ describe('SupabaseService unit behavior', () => {
       services: { data: serviceRows }, sessions: { data: sessionRows },
       podcast_episodes: { data: [{ id: 'p1', title: 'Episode', description: null, audio_url: 'https://example.test/audio', published_at: '2030-01-01T00:00:00Z', duration_seconds: null }] },
       public_coaches: { data: [{ profile_id: 'c1', full_name: 'Coach', bio: null, credentials: null, specialties: [], profile_image_url: 'https://images.example.test/coach.jpg' }] },
-    } })
+    }, rpcResult: { data: [{ session_id: 'session-1', reserved_seats: 3 }], error: null } })
     const publicService = (await service.getServices())[0]
-    expect(publicService.sessions).toEqual(sessionRows)
+    expect(publicService.sessions).toEqual([{ ...sessionRows[0], reserved_seats: 3 }])
     expect(publicService.category).toBe('yoga_movement')
     expect(publicService.duration_minutes).toBe(60)
     expect(publicService.photos).toEqual([{ path: 's1/yoga.png', url: 'https://storage.example.test/service-images/s1/yoga.png' }])
