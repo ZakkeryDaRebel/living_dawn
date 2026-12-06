@@ -33,7 +33,7 @@ function makeService(options: {
       const result = queryResult(table)
       let selection = ''
       const builder: Record<string, unknown> = {}
-      for (const method of ['select', 'eq', 'order', 'gte', 'not', 'lte', 'in', 'insert', 'update', 'delete']) {
+      for (const method of ['select', 'eq', 'neq', 'order', 'gte', 'not', 'lte', 'in', 'insert', 'update', 'delete']) {
         builder[method] = (...args: unknown[]) => {
           calls.push({ table, method, args })
           if (method === 'select') selection = String(args[0] ?? '')

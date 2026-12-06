@@ -181,6 +181,7 @@ export class SupabaseService extends Service {
   async getMyBookings(): Promise<Booking[]> {
     const { data, error } = await this.supabase.from('bookings')
       .select('id,status,subtotal_cents,total_cents,currency,created_at,session:sessions(id,starts_at,ends_at,service:services(name))')
+      .neq('status', 'cancelled')
       .order('created_at', { ascending: false })
     if (error) throw error
     return data as unknown as Booking[]

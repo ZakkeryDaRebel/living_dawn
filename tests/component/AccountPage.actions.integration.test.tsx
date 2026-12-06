@@ -35,14 +35,15 @@ describe('AccountPage booking cancellation and account deletion', () => {
   it('cancels only an eligible future booking and refreshes the visible booking list', async () => {
     const backend = mock<SupabaseService>()
     const futureBooking = booking('future-booking', 'confirmed', new Date(Date.now() + 86_400_000).toISOString())
-    const cancelledBooking = booking('already-cancelled', 'cancelled', new Date(Date.now() + 172_800_000).toISOString())
     const pastBooking = booking('past-booking', 'confirmed', new Date(Date.now() - 86_400_000).toISOString())
-    let bookings = [futureBooking, cancelledBooking, pastBooking]
+    futureBooking.session!.service!.name = 'Future Session'
+    pastBooking.session!.service!.name = 'Past Session'
+    let bookings = [futureBooking, pastBooking]
     when(backend.onAuthStateChange(anything())).thenReturn(() => undefined)
     when(backend.getCurrentUserEmail()).thenResolve(email)
     when(backend.getMyBookings()).thenCall(() => Promise.resolve(bookings))
     when(backend.cancelMyBooking('future-booking')).thenCall(() => {
-      bookings = [booking('future-booking', 'cancelled', futureBooking.session!.starts_at), cancelledBooking, pastBooking]
+      bookings = bookings.filter((item) => item.id !== 'future-booking')
       return Promise.resolve()
     })
 
@@ -54,7 +55,8 @@ describe('AccountPage booking cancellation and account deletion', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel booking' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Your booking has been cancelled.')
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument())
-    expect(screen.getAllByText('cancelled')).toHaveLength(2)
+    expect(screen.queryByText('Future Session')).not.toBeInTheDocument()
+    expect(screen.getByText('Past Session')).toBeInTheDocument()
     verify(backend.cancelMyBooking('future-booking')).once()
   })
 
