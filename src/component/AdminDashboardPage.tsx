@@ -3,16 +3,13 @@ import { defaultAdminPresenterFactory, type AdminPresenterFactory } from '../pre
 import type { AdminBlogPost, AdminCoachProfile, AdminDashboardData, BlogPostInput, CoachServiceDisposition } from '../model/types'
 import { useUserInfo } from './userInfo/UserInfoHooks'
 import { BlogMarkdown } from './BlogMarkdown'
+import { formatCurrency } from './formatters'
 
 const emptyData: AdminDashboardData = {
   metrics: { registered_customers: 0, registrations_7d: 0, deletions_7d: 0, registrations_month: 0, deletions_month: 0 },
   monthlyRevenue: [],
   pendingPayments: [],
   users: [],
-}
-
-function money(cents: number, currency: string): string {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(cents / 100)
 }
 
 function dateLabel(value: string): string {
@@ -65,7 +62,14 @@ export function AdminDashboardPage({ presenterFactory = defaultAdminPresenterFac
     showLoading: setLoading,
     showDashboard: setData,
     showSelectedUser: setSelectedUser,
-    showCoachProfile: setCoach,
+    showCoachProfile: (profile) => {
+      setCoach(profile)
+      setCoachName(profile?.full_name ?? '')
+      setCoachBio(profile?.bio ?? '')
+      setCoachCredentials(profile?.credentials ?? '')
+      setCoachSpecialties(profile?.specialties.join(', ') ?? '')
+      setCoachPhotoUrl(profile?.profile_image_url ?? '')
+    },
     showBusy: setBusy,
     showMessage: (value) => { setMessage(value); setError('') },
     showBlogPosts: setBlogPosts,
@@ -75,18 +79,8 @@ export function AdminDashboardPage({ presenterFactory = defaultAdminPresenterFac
 
   useEffect(() => {
     if (!allowed || section !== 'blog') return
-    setBlogLoading(true)
     void presenter.loadBlogPosts().finally(() => setBlogLoading(false))
   }, [allowed, presenter, section])
-
-  useEffect(() => {
-    if (!coach) return
-    setCoachName(coach.full_name)
-    setCoachBio(coach.bio ?? '')
-    setCoachCredentials(coach.credentials ?? '')
-    setCoachSpecialties(coach.specialties.join(', '))
-    setCoachPhotoUrl(coach.profile_image_url ?? '')
-  }, [coach])
 
   const confirmRole = () => {
     if (!confirmationUser || confirmationText !== (activate ? 'ACTIVATE COACH' : 'DEACTIVATE COACH')) return
@@ -133,7 +127,7 @@ export function AdminDashboardPage({ presenterFactory = defaultAdminPresenterFac
     {loading ? <p className="loading-state">Loading administrator information…</p> : !allowed ? <div className="empty-state compact"><h3>Access restricted</h3><p>This page is available to administrators only.</p></div> : <>
       <div className="admin-tabs" role="tablist" aria-label="Admin sections">
         <button type="button" role="tab" aria-selected={section === 'business'} className={section === 'business' ? 'active' : ''} onClick={() => setSection('business')}>Business</button>
-        <button type="button" role="tab" aria-selected={section === 'blog'} className={section === 'blog' ? 'active' : ''} onClick={() => setSection('blog')}>Blog</button>
+        <button type="button" role="tab" aria-selected={section === 'blog'} className={section === 'blog' ? 'active' : ''} onClick={() => { setBlogLoading(true); setSection('blog') }}>Blog</button>
       </div>
       {section === 'business' ? <>
       <section className="admin-panel" aria-labelledby="admin-account-metrics">
@@ -150,9 +144,9 @@ export function AdminDashboardPage({ presenterFactory = defaultAdminPresenterFac
 
       <section className="admin-panel" aria-labelledby="admin-revenue">
         <div className="admin-section-heading"><div><p className="eyebrow">Payments</p><h2 id="admin-revenue">Revenue by month</h2></div></div>
-        {currentMonthRevenue.length > 0 && <p className="admin-current-revenue">This month: {currentMonthRevenue.map((row) => money(row.revenue_cents, row.currency)).join(' · ')}</p>}
+        {currentMonthRevenue.length > 0 && <p className="admin-current-revenue">This month: {currentMonthRevenue.map((row) => formatCurrency(row.revenue_cents, row.currency)).join(' · ')}</p>}
         {!data.monthlyRevenue.length ? <p className="admin-empty">No completed revenue recorded in the past 12 months.</p> : <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Month</th><th>Currency</th><th>Net revenue</th></tr></thead><tbody>
-          {data.monthlyRevenue.map((row) => <tr key={`${row.revenue_month}-${row.currency}`}><td>{dateLabel(row.revenue_month)}</td><td>{row.currency}</td><td>{money(row.revenue_cents, row.currency)}</td></tr>)}
+          {data.monthlyRevenue.map((row) => <tr key={`${row.revenue_month}-${row.currency}`}><td>{dateLabel(row.revenue_month)}</td><td>{row.currency}</td><td>{formatCurrency(row.revenue_cents, row.currency)}</td></tr>)}
         </tbody></table></div>}
         <p className="admin-footnote">Revenue includes paid payments less processed refunds.</p>
       </section>
@@ -160,7 +154,7 @@ export function AdminDashboardPage({ presenterFactory = defaultAdminPresenterFac
       <section className="admin-panel" aria-labelledby="admin-pending-payments">
         <div className="admin-section-heading"><div><p className="eyebrow">Awaiting payment</p><h2 id="admin-pending-payments">Pending payments</h2></div></div>
         {!data.pendingPayments.length ? <p className="admin-empty">There are no pending payments.</p> : <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Service</th><th>Session</th><th>Amount</th><th>Method</th><th>Status</th></tr></thead><tbody>
-          {data.pendingPayments.map((payment) => <tr key={payment.payment_id}><td>{payment.service_name}</td><td>{timestampLabel(payment.session_starts_at)}</td><td>{money(payment.amount_cents, payment.currency)}</td><td>{payment.method.replaceAll('_', ' ')}</td><td><span className="admin-status">{payment.status}</span></td></tr>)}
+          {data.pendingPayments.map((payment) => <tr key={payment.payment_id}><td>{payment.service_name}</td><td>{timestampLabel(payment.session_starts_at)}</td><td>{formatCurrency(payment.amount_cents, payment.currency)}</td><td>{payment.method.replaceAll('_', ' ')}</td><td><span className="admin-status">{payment.status}</span></td></tr>)}
         </tbody></table></div>}
       </section>
 

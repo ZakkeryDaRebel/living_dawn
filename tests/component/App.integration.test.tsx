@@ -44,6 +44,7 @@ describe('App routing integration for signed-out visitors', () => {
     ['#services', 'Services test view'],
     ['#account', 'Account test view'],
     ['#blog', 'Blog test view'],
+    ['#blog/a-soft-start', 'Blog test view'],
     ['#podcasts', 'Podcast test view'],
     ['#offerings', 'Offerings test view'],
     ['#about', 'About test view'],

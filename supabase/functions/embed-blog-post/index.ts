@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { splitMarkdownParagraphs } from '../../../src/model/MarkdownParagraphs.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -21,14 +22,6 @@ function response(status: number, body: Record<string, unknown>) {
     status,
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   })
-}
-
-function getParagraphs(markdown: string): string[] {
-  return markdown
-    .replace(/\r\n/g, '\n')
-    .split(/\n\s*\n+/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean)
 }
 
 Deno.serve(async (request: Request) => {
@@ -72,7 +65,7 @@ Deno.serve(async (request: Request) => {
   if (postError) return response(500, { error: 'The blog post could not be loaded for embedding.' })
   if (!post) return response(404, { error: 'Blog post not found.' })
 
-  const paragraphs = getParagraphs(post.body_markdown)
+  const paragraphs = splitMarkdownParagraphs(post.body_markdown)
   if (!paragraphs.length) return response(400, { error: 'The post has no paragraphs to embed.' })
   if (paragraphs.length > 200 || paragraphs.some((paragraph) => paragraph.length > 16000)) {
     return response(413, { error: 'This post is too large to embed in one operation. Shorten very long paragraphs or split the post.' })

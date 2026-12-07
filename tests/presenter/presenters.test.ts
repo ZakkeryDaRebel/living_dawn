@@ -111,7 +111,7 @@ describe('InformationPresenter', () => {
     verify(view.showPage(deepEqual({
       eyebrow: 'Listen in', title: 'The Living Dawn podcast',
       intro: 'Conversations and short reflections for a more grounded, connected approach to health.',
-      coaches: [], services: [],
+      coaches: [], services: [], blogPosts: [],
       items: [
         { title: 'Rest and reset', description: 'Small steps toward rest.', href: 'https://example.test/rest.mp3', label: '21 min · Listen' },
         { title: 'A short pause', description: 'Listen to the latest from Living Dawn.', href: 'https://example.test/pause.mp3', label: 'Listen to episode' },

@@ -10,13 +10,10 @@ import {
 } from '../presenter/InformationPresenter'
 import { ServicePhotoCarousel } from './ServicePhotoCarousel'
 import { BlogMarkdown } from './BlogMarkdown'
+import { formatCurrency } from './formatters'
 
 type InformationPageProps = { presenterFactory?: InformationPresenterFactory }
 const logoFallback = '/Living%20Dawn%20Logo.png'
-
-function formatMoney(cents: number, currency: string): string {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(cents / 100)
-}
 
 function ServiceOfferingCard({ service }: { service: ServiceListing }) {
   const category = serviceCategories.find((item) => item.value === service.category)?.label ?? 'Other'
@@ -26,7 +23,7 @@ function ServiceOfferingCard({ service }: { service: ServiceListing }) {
       <p className="service-type">{category} · {service.service_type === 'group_class' ? 'Group class' : 'One-on-one'}</p>
       <h2>{service.name}</h2>
       <p>{service.short_description || 'More details about this service are coming soon.'}</p>
-      <div className="service-offering-details"><span>{service.duration_minutes} minutes</span><strong>{formatMoney(service.base_price_cents, service.currency)}{service.service_type === 'group_class' ? ' / person' : ''}</strong></div>
+      <div className="service-offering-details"><span>{service.duration_minutes} minutes</span><strong>{formatCurrency(service.base_price_cents, service.currency)}{service.service_type === 'group_class' ? ' / person' : ''}</strong></div>
     </div>
   </article>
 }
@@ -42,11 +39,15 @@ function InformationItemCard({ item, index, pageKey }: { item: InformationItem; 
 function InformationPage({ pageKey, presenterFactory = defaultInformationPresenterFactory }: { pageKey: string } & InformationPageProps) {
   const [page, setPage] = useState<InformationPageData>({ eyebrow: '', title: '', intro: '', items: [], coaches: [], services: [], blogPosts: [] })
   const [selectedBlogPost, setSelectedBlogPost] = useState<BlogPost | null>(null)
-  const [blogPostLoading, setBlogPostLoading] = useState(false)
   const [blogSlug, setBlogSlug] = useState(() => pageKey === 'blog' ? window.location.hash.replace(/^#blog\/?/, '') : '')
+  const [resolvedBlogSlug, setResolvedBlogSlug] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const presenter = useMemo(() => presenterFactory({ showPage: setPage, showBlogPost: setSelectedBlogPost, showError: setError }, pageKey), [pageKey, presenterFactory])
+  const presenter = useMemo(() => presenterFactory({
+    showPage: setPage,
+    showBlogPost: setSelectedBlogPost,
+    showError: setError,
+  }, pageKey), [pageKey, presenterFactory])
   useEffect(() => {
     let mounted = true
     void presenter.load().finally(() => { if (mounted) setLoading(false) })
@@ -54,21 +55,26 @@ function InformationPage({ pageKey, presenterFactory = defaultInformationPresent
   }, [presenter])
   useEffect(() => {
     if (pageKey !== 'blog') return
-    const syncSlug = () => setBlogSlug(window.location.hash.replace(/^#blog\/?/, ''))
+    const syncSlug = () => {
+      setBlogSlug(window.location.hash.replace(/^#blog\/?/, ''))
+      setResolvedBlogSlug('')
+    }
     window.addEventListener('hashchange', syncSlug)
     return () => window.removeEventListener('hashchange', syncSlug)
   }, [pageKey])
   useEffect(() => {
-    if (pageKey !== 'blog') return
-    if (!blogSlug) { setSelectedBlogPost(null); setBlogPostLoading(false); return }
-    setSelectedBlogPost(null)
-    setBlogPostLoading(true)
-    void presenter.loadBlogPost(blogSlug).finally(() => setBlogPostLoading(false))
+    if (pageKey !== 'blog' || !blogSlug) return
+    let active = true
+    void presenter.loadBlogPost(blogSlug).finally(() => {
+      if (active) setResolvedBlogSlug(blogSlug)
+    })
+    return () => { active = false }
   }, [blogSlug, pageKey, presenter])
+  const blogPostLoadingNow = Boolean(blogSlug && resolvedBlogSlug !== blogSlug)
   return <section className="inner-page information-page">
     <div className="page-intro"><p className="eyebrow">{page.eyebrow}</p><h1>{page.title}</h1><p>{page.intro}</p></div>
     {error && <p className="error-banner" role="alert">{error}</p>}
-    {pageKey === 'blog' ? loading ? <p className="loading-state">Gathering the journal…</p> : blogPostLoading ? <p className="loading-state">Opening the journal post…</p> : selectedBlogPost ? <article className="journal-article">
+    {pageKey === 'blog' ? loading ? <p className="loading-state">Gathering the journal…</p> : blogPostLoadingNow ? <p className="loading-state">Opening the journal post…</p> : selectedBlogPost?.slug === blogSlug && blogSlug ? <article className="journal-article">
       <a className="text-link" href="#blog">← Back to the journal</a>
       {selectedBlogPost.cover_image_url && <img className="journal-article-cover" src={selectedBlogPost.cover_image_url} alt="" />}
       <p className="eyebrow">{selectedBlogPost.published_at && new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(new Date(selectedBlogPost.published_at))}</p>

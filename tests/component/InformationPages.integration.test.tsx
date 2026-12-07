@@ -1,20 +1,47 @@
 /** @jest-environment jsdom */
 import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { instance, mock, verify, when } from 'ts-mockito'
 import { AboutPage, BlogPage, PodcastPage, WhatWeOfferPage } from '../../src/component/InformationPages'
 import type { SupabaseService } from '../../src/model/SupabaseService'
+import type { BlogPost, BlogPostPreview } from '../../src/model/types'
 import { InformationPresenter } from '../../src/presenter/InformationPresenter'
 import { serviceFixture } from '../fixtures/serviceFixture'
 
 describe('public information pages for an anonymous visitor', () => {
   it('renders the journal without asking for signed-in data', async () => {
     const backend = mock<SupabaseService>()
+    when(backend.getPublishedBlogPosts()).thenResolve([])
     render(<BlogPage presenterFactory={(view, pageKey) => new InformationPresenter(view, pageKey, { create: () => instance(backend) })} />)
 
     expect(await screen.findByRole('heading', { name: 'The Living Dawn journal' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'New writing is on its way.' })).toBeInTheDocument()
     verify(backend.getPublishedPodcasts()).never()
     verify(backend.getActiveCoaches()).never()
+  })
+
+  it('loads published journal cards and opens an individual Markdown article', async () => {
+    const user = userEvent.setup()
+    const backend = mock<SupabaseService>()
+    const posts: BlogPostPreview[] = [{
+      id: 'post-1', slug: 'a-soft-start', title: 'A Soft Start', excerpt: 'One small step.',
+      cover_image_url: null, published_at: '2030-02-01T00:00:00Z',
+    }]
+    const article: BlogPost = {
+      ...posts[0], body_markdown: '## Begin here\n\nTake one gentle step.',
+    }
+    when(backend.getPublishedBlogPosts()).thenResolve(posts)
+    when(backend.getPublishedBlogPost('a-soft-start')).thenResolve(article)
+    window.history.replaceState(null, '', '/#blog')
+    render(<BlogPage presenterFactory={(view, pageKey) => new InformationPresenter(view, pageKey, { create: () => instance(backend) })} />)
+
+    expect(await screen.findByRole('heading', { name: 'A Soft Start' })).toBeInTheDocument()
+    expect(screen.getByText('One small step.')).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Read article →' }))
+    expect(await screen.findByRole('heading', { name: 'Begin here' })).toBeInTheDocument()
+    expect(screen.getByText('Take one gentle step.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '← Back to the journal' })).toHaveAttribute('href', '#blog')
+    verify(backend.getPublishedBlogPost('a-soft-start')).once()
   })
 
   it('renders published public podcast episodes', async () => {

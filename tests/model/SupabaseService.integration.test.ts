@@ -121,4 +121,90 @@ describe('SupabaseService integration', () => {
       expect.arrayContaining([expect.stringMatching(/^lte\./)]),
     )
   })
+
+  it('collects admin metrics, monthly revenue, pending payments, and minimal user roles', async () => {
+    const requests: string[] = []
+    const responses: Record<string, unknown> = {
+      get_admin_dashboard_metrics: [{ registered_customers: 7, registrations_7d: 2, deletions_7d: 1, registrations_month: 3, deletions_month: 1 }],
+      get_admin_monthly_revenue: [{ revenue_month: '2030-02-01', currency: 'USD', revenue_cents: 5200 }],
+      get_admin_pending_payments: [{ payment_id: 'payment-1', status: 'pending', method: 'cash', amount_cents: 1800, currency: 'USD', created_at: '2030-02-01T00:00:00Z', service_name: 'Yoga', session_starts_at: '2030-02-02T00:00:00Z' }],
+      get_admin_user_roles: [{ user_id: 'user-1', full_name: 'Customer', role: 'Customer' }],
+    }
+    const service = serviceWithFetch(async (input) => {
+      const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url)
+      requests.push(url.pathname)
+      const functionName = url.pathname.split('/').at(-1) ?? ''
+      return new Response(JSON.stringify(responses[functionName]), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+
+    const result = await service.getAdminDashboardData()
+
+    expect(result.metrics.registered_customers).toBe(7)
+    expect(result.monthlyRevenue[0].revenue_cents).toBe(5200)
+    expect(result.pendingPayments[0].service_name).toBe('Yoga')
+    expect(result.users).toEqual([{ user_id: 'user-1', full_name: 'Customer', role: 'Customer' }])
+    expect(requests).toEqual(expect.arrayContaining([
+      '/rest/v1/rpc/get_admin_dashboard_metrics', '/rest/v1/rpc/get_admin_monthly_revenue',
+      '/rest/v1/rpc/get_admin_pending_payments', '/rest/v1/rpc/get_admin_user_roles',
+    ]))
+  })
+
+  it('loads admin blog drafts and published public posts without requesting unrelated content', async () => {
+    const requests: URL[] = []
+    const service = serviceWithFetch(async (input) => {
+      const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url)
+      requests.push(url)
+      const payload = url.pathname.endsWith('/blog_posts')
+        ? [{ id: 'post-1', slug: 'gentle-rest', title: 'Gentle Rest', excerpt: 'A pause.', body_markdown: 'A paragraph.', cover_image_url: null, status: 'published', published_at: '2030-02-01T00:00:00Z', embedding_status: 'ready', created_at: '2030-01-01T00:00:00Z', updated_at: '2030-02-01T00:00:00Z' }]
+        : [{ id: 'post-1', slug: 'gentle-rest', title: 'Gentle Rest', excerpt: 'A pause.', body_markdown: 'A paragraph.', cover_image_url: null, published_at: '2030-02-01T00:00:00Z' }]
+      return new Response(JSON.stringify(payload), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+
+    const adminPosts = await service.getAdminBlogPosts()
+    const publicPosts = await service.getPublishedBlogPosts()
+    const publicPost = await service.getPublishedBlogPost('gentle-rest')
+
+    expect(adminPosts[0].embedding_status).toBe('ready')
+    expect(publicPosts[0].slug).toBe('gentle-rest')
+    expect(publicPost?.body_markdown).toBe('A paragraph.')
+    expect(requests).toHaveLength(3)
+    expect(requests[0].searchParams.get('select')).toContain('embedding_status')
+    expect(requests[1].searchParams.get('status')).toBe('eq.published')
+    expect(requests[2].searchParams.get('slug')).toBe('eq.gentle-rest')
+    expect(requests.every((url) => url.pathname.endsWith('/blog_posts'))).toBe(true)
+  })
+
+  it('saves through the admin RPC and invokes the protected paragraph embedding function', async () => {
+    const requests: Array<{ url: URL; body: string }> = []
+    const service = serviceWithFetch(async (input, init) => {
+      const request = input instanceof Request ? input : new Request(input, init)
+      const url = new URL(request.url)
+      requests.push({ url, body: await request.clone().text() })
+      if (url.pathname.endsWith('/rpc/admin_save_blog_post')) {
+        return new Response(JSON.stringify('post-1'), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      return new Response(JSON.stringify({ error: 'OpenAI is not configured.' }), { status: 502, headers: { 'content-type': 'application/json' } })
+    })
+
+    const result = await service.saveAdminBlogPost({
+      id: null, title: 'Gentle Rest', slug: 'gentle-rest', excerpt: 'A pause.',
+      body_markdown: 'One paragraph.', cover_image_url: '', status: 'published',
+    })
+
+    expect(result).toEqual({ id: 'post-1', embeddingError: 'OpenAI is not configured.' })
+    expect(requests.map(({ url }) => url.pathname)).toEqual([
+      '/rest/v1/rpc/admin_save_blog_post', '/functions/v1/embed-blog-post',
+    ])
+    expect(JSON.parse(requests[0].body)).toMatchObject({ requested_status: 'published', requested_slug: 'gentle-rest' })
+    expect(JSON.parse(requests[1].body)).toEqual({ post_id: 'post-1' })
+  })
+
+  it('returns a useful error when a blog save RPC fails', async () => {
+    const service = serviceWithFetch(async () => new Response(JSON.stringify({ message: 'Slug already exists.' }), {
+      status: 409, headers: { 'content-type': 'application/json' },
+    }))
+    await expect(service.saveAdminBlogPost({
+      id: null, title: 'Rest', slug: 'rest', excerpt: '', body_markdown: 'Paragraph.', cover_image_url: '', status: 'draft',
+    })).rejects.toMatchObject({ message: 'Slug already exists.' })
+  })
 })

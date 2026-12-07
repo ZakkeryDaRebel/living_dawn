@@ -26,7 +26,7 @@ test('customer profile and preferences persist, booking appears in coach roster,
   const emailList = page.getByLabel('Join the Living Dawn email list')
   const originalNotifications = await notifications.isChecked()
   const originalEmailList = await emailList.isChecked()
-  const testName = `${originalName} Test ${Date.now()}`
+  const testName = `Playwright Customer ${Date.now()}`
   const testPhone = '303-555-0168'
 
   try {
