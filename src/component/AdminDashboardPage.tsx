@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { defaultAdminPresenterFactory, type AdminPresenterFactory } from '../presenter/AdminPresenter'
-import type { AdminCoachProfile, AdminDashboardData, CoachServiceDisposition } from '../model/types'
+import type { AdminBlogPost, AdminCoachProfile, AdminDashboardData, BlogPostInput, CoachServiceDisposition } from '../model/types'
 import { useUserInfo } from './userInfo/UserInfoHooks'
+import { BlogMarkdown } from './BlogMarkdown'
 
 const emptyData: AdminDashboardData = {
   metrics: { registered_customers: 0, registrations_7d: 0, deletions_7d: 0, registrations_month: 0, deletions_month: 0 },
@@ -20,6 +21,11 @@ function dateLabel(value: string): string {
 
 function timestampLabel(value: string): string {
   return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+}
+
+function slugify(value: string): string {
+  return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }
 
 export function AdminDashboardPage({ presenterFactory = defaultAdminPresenterFactory }: { presenterFactory?: AdminPresenterFactory } = {}) {
@@ -42,6 +48,16 @@ export function AdminDashboardPage({ presenterFactory = defaultAdminPresenterFac
   const [coachCredentials, setCoachCredentials] = useState('')
   const [coachSpecialties, setCoachSpecialties] = useState('')
   const [coachPhotoUrl, setCoachPhotoUrl] = useState('')
+  const [section, setSection] = useState<'business' | 'blog'>('business')
+  const [blogPosts, setBlogPosts] = useState<AdminBlogPost[]>([])
+  const [blogLoading, setBlogLoading] = useState(false)
+  const [editingPostId, setEditingPostId] = useState<string | null>(null)
+  const [postTitle, setPostTitle] = useState('')
+  const [postSlug, setPostSlug] = useState('')
+  const [postExcerpt, setPostExcerpt] = useState('')
+  const [postBody, setPostBody] = useState('')
+  const [postCoverImage, setPostCoverImage] = useState('')
+  const [previewMarkdown, setPreviewMarkdown] = useState(false)
 
   const presenter = useMemo(() => presenterFactory({
     showError: setError,
@@ -52,9 +68,16 @@ export function AdminDashboardPage({ presenterFactory = defaultAdminPresenterFac
     showCoachProfile: setCoach,
     showBusy: setBusy,
     showMessage: (value) => { setMessage(value); setError('') },
+    showBlogPosts: setBlogPosts,
   }), [presenterFactory])
 
   useEffect(() => presenter.initialize(), [presenter])
+
+  useEffect(() => {
+    if (!allowed || section !== 'blog') return
+    setBlogLoading(true)
+    void presenter.loadBlogPosts().finally(() => setBlogLoading(false))
+  }, [allowed, presenter, section])
 
   useEffect(() => {
     if (!coach) return
@@ -76,6 +99,29 @@ export function AdminDashboardPage({ presenterFactory = defaultAdminPresenterFac
   const coachOptions = data.users.filter((user) => user.role === 'Coach' && user.user_id !== confirmationUser)
   const currentMonthRevenue = data.monthlyRevenue.filter((row) => row.revenue_month.slice(0, 7) === new Date().toISOString().slice(0, 7))
 
+  const editPost = (post?: AdminBlogPost) => {
+    setEditingPostId(post?.id ?? null)
+    setPostTitle(post?.title ?? '')
+    setPostSlug(post?.slug ?? '')
+    setPostExcerpt(post?.excerpt ?? '')
+    setPostBody(post?.body_markdown ?? '')
+    setPostCoverImage(post?.cover_image_url ?? '')
+    setPreviewMarkdown(false)
+    setError('')
+  }
+
+  const savePost = (status: BlogPostInput['status']) => {
+    void presenter.saveBlogPost({
+      id: editingPostId,
+      title: postTitle,
+      slug: postSlug,
+      excerpt: postExcerpt,
+      body_markdown: postBody,
+      cover_image_url: postCoverImage,
+      status,
+    })
+  }
+
   if (!userInfo.isAdmin && !allowed) {
     return <section className="inner-page"><div className="page-intro"><p className="eyebrow">Admin Dashboard</p><h1>Access restricted</h1><p>This page is available to administrators only.</p><a className="text-link" href="#services">Return to the calendar →</a></div></section>
   }
@@ -85,6 +131,11 @@ export function AdminDashboardPage({ presenterFactory = defaultAdminPresenterFac
     {message && <p className="notice-banner" role="status">{message}</p>}
     {error && <p className="error-banner" role="alert">{error}</p>}
     {loading ? <p className="loading-state">Loading administrator information…</p> : !allowed ? <div className="empty-state compact"><h3>Access restricted</h3><p>This page is available to administrators only.</p></div> : <>
+      <div className="admin-tabs" role="tablist" aria-label="Admin sections">
+        <button type="button" role="tab" aria-selected={section === 'business'} className={section === 'business' ? 'active' : ''} onClick={() => setSection('business')}>Business</button>
+        <button type="button" role="tab" aria-selected={section === 'blog'} className={section === 'blog' ? 'active' : ''} onClick={() => setSection('blog')}>Blog</button>
+      </div>
+      {section === 'business' ? <>
       <section className="admin-panel" aria-labelledby="admin-account-metrics">
         <div className="admin-section-heading"><div><p className="eyebrow">Accounts</p><h2 id="admin-account-metrics">Registration overview</h2></div></div>
         <div className="admin-metric-grid">
@@ -157,6 +208,28 @@ export function AdminDashboardPage({ presenterFactory = defaultAdminPresenterFac
           <label>Profile photo URL<input type="url" value={coachPhotoUrl} onChange={(event) => setCoachPhotoUrl(event.target.value)} placeholder="https://…" /></label>
           <div className="admin-actions"><button className="button button-dark" type="submit" disabled={busy}>Save coach information</button><button className="text-button" type="button" disabled={busy} onClick={() => { setCoach(null); setSelectedUser('') }}>Cancel</button></div>
         </form>
+      </section>}
+      </> : <section className="admin-blog-layout" aria-labelledby="admin-blog-title">
+        <div className="admin-panel admin-blog-list">
+          <div className="admin-section-heading"><div><p className="eyebrow">Journal publishing</p><h2 id="admin-blog-title">Blog posts</h2></div><button className="button button-dark" type="button" onClick={() => editPost()}>New post</button></div>
+          {blogLoading ? <p className="loading-state">Loading posts…</p> : !blogPosts.length ? <p className="admin-empty">No posts yet. Create a draft or publish your first journal entry.</p> : <div className="admin-blog-post-list">{blogPosts.map((post) => <article className="admin-blog-post-row" key={post.id}>
+            <div><strong>{post.title}</strong><span>{post.status} · embeddings {post.embedding_status}</span></div>
+            <div className="admin-row-actions"><button className="text-button" type="button" onClick={() => editPost(post)}>Edit</button>{post.embedding_status !== 'ready' && <button className="text-button" type="button" disabled={busy} onClick={() => void presenter.retryBlogEmbeddings(post.id)}>Retry embeddings</button>}</div>
+          </article>)}</div>}
+          <p className="admin-footnote">Published posts appear on the public Journal page. Saving a post generates one embedding per Markdown paragraph.</p>
+        </div>
+        <div className="admin-panel admin-blog-editor">
+          <div className="admin-section-heading"><div><p className="eyebrow">{editingPostId ? 'Edit entry' : 'Write an entry'}</p><h2>{editingPostId ? 'Blog editor' : 'New blog post'}</h2></div>{editingPostId && <button className="text-button" type="button" onClick={() => editPost()}>New post</button>}</div>
+          <form className="admin-blog-form" onSubmit={(event) => { event.preventDefault(); savePost('draft') }}>
+            <label>Title<input value={postTitle} onChange={(event) => { setPostTitle(event.target.value); if (!editingPostId) setPostSlug(slugify(event.target.value)) }} required maxLength={180} /></label>
+            <label>URL slug<input value={postSlug} onChange={(event) => setPostSlug(slugify(event.target.value))} required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="a-gentle-start-to-yoga" /><span className="admin-field-hint">Public URL: #blog/{postSlug || 'your-post-slug'}</span></label>
+            <label>Summary<textarea value={postExcerpt} onChange={(event) => setPostExcerpt(event.target.value)} rows={2} maxLength={400} placeholder="A short introduction shown in the Journal list." /></label>
+            <label>Cover image URL<input type="url" value={postCoverImage} onChange={(event) => setPostCoverImage(event.target.value)} placeholder="Optional HTTPS image URL" /></label>
+            <div className="admin-markdown-heading"><label htmlFor="admin-blog-markdown">Article content <span>Markdown supported</span></label><button className="text-button" type="button" onClick={() => setPreviewMarkdown(!previewMarkdown)}>{previewMarkdown ? 'Edit Markdown' : 'Preview'}</button></div>
+            {previewMarkdown ? <div className="admin-markdown-preview"><BlogMarkdown markdown={postBody} /></div> : <textarea id="admin-blog-markdown" className="admin-markdown-input" value={postBody} onChange={(event) => setPostBody(event.target.value)} rows={18} required placeholder={'## A gentle place to begin\n\nWrite a paragraph here. Separate each paragraph with a blank line.\n\nUse **bold**, *italics*, links, headings, and lists.'} />}
+            <div className="admin-actions"><button className="button button-outline" type="submit" disabled={busy}>Save draft</button><button className="button button-dark" type="button" disabled={busy || !postTitle.trim() || !postSlug.trim() || !postBody.trim()} onClick={() => savePost('published')}>Publish post</button>{editingPostId && <button className="text-button" type="button" disabled={busy} onClick={() => editPost()}>Cancel</button>}</div>
+          </form>
+        </div>
       </section>}
     </>}
   </section>

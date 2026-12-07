@@ -2,12 +2,12 @@ import { supabaseServiceFactory } from '../model/SupabaseService'
 import type { ServicePort } from '../model/Service'
 import type { ServiceFactory } from '../model/ServiceFactory'
 import type { SupabaseService } from '../model/SupabaseService'
-import type { AdminCoachProfile, AdminDashboardData, CoachServiceDisposition } from '../model/types'
+import type { AdminBlogPost, AdminCoachProfile, AdminDashboardData, BlogPostInput, CoachServiceDisposition } from '../model/types'
 import { Presenter, type View } from './Presenter'
 
 type AdminBackend = ServicePort<SupabaseService,
   'onAuthStateChange' | 'getManagerAccess' | 'getAdminDashboardData' | 'getAdminCoachProfile' |
-  'setAdminCoachRole' | 'updateAdminCoachProfile'>
+  'setAdminCoachRole' | 'updateAdminCoachProfile' | 'getAdminBlogPosts' | 'saveAdminBlogPost' | 'generateAdminBlogEmbeddings'>
 
 export interface AdminDashboardView extends View {
   showAdminAccess(isAdmin: boolean): void
@@ -17,6 +17,7 @@ export interface AdminDashboardView extends View {
   showCoachProfile(profile: AdminCoachProfile | null): void
   showBusy(busy: boolean): void
   showMessage(message: string): void
+  showBlogPosts(posts: AdminBlogPost[]): void
 }
 
 export type CoachProfileInput = {
@@ -119,6 +120,58 @@ export class AdminPresenter extends Presenter<AdminDashboardView, AdminBackend> 
       await this.selectCoach(input.userId)
       await this.load()
     }, () => this.view.showBusy(false), 'the coach profile')
+  }
+
+  async loadBlogPosts(): Promise<void> {
+    if (!this.isAdmin) return
+    this.view.showBusy(true)
+    await this.doFailureReportingOperation(async () => {
+      this.view.showBlogPosts(await this.service.getAdminBlogPosts())
+    }, () => this.view.showBusy(false), 'the blog posts')
+  }
+
+  async saveBlogPost(input: BlogPostInput): Promise<void> {
+    if (!this.isAdmin) return
+    if (!input.title.trim() || !input.body_markdown.trim()) {
+      this.view.showError('Add a title and blog content before saving.')
+      return
+    }
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(input.slug)) {
+      this.view.showError('Use a URL slug with lowercase letters, numbers, and single hyphens.')
+      return
+    }
+    if (input.cover_image_url.trim() && !/^https:\/\//i.test(input.cover_image_url.trim())) {
+      this.view.showError('Cover image URLs must use HTTPS.')
+      return
+    }
+    this.view.showBusy(true)
+    await this.doFailureReportingOperation(async () => {
+      const result = await this.service.saveAdminBlogPost({
+        ...input,
+        title: input.title.trim(),
+        slug: input.slug.trim(),
+        excerpt: input.excerpt.trim(),
+        body_markdown: input.body_markdown.trim(),
+        cover_image_url: input.cover_image_url.trim(),
+      })
+      this.view.showMessage(result.embeddingError
+        ? 'Blog post saved, but paragraph embeddings could not be generated. Check the OpenAI secret and retry embeddings.'
+        : input.status === 'published'
+          ? 'Blog post published and its paragraphs embedded.'
+          : 'Draft saved and its paragraphs embedded.')
+      await this.loadBlogPosts()
+    }, () => this.view.showBusy(false), 'the blog post')
+  }
+
+  async retryBlogEmbeddings(postId: string): Promise<void> {
+    if (!this.isAdmin || !postId) return
+    this.view.showBusy(true)
+    await this.doFailureReportingOperation(async () => {
+      const error = await this.service.generateAdminBlogEmbeddings(postId)
+      if (error) throw new Error(error)
+      this.view.showMessage('Paragraph embeddings are up to date.')
+      await this.loadBlogPosts()
+    }, () => this.view.showBusy(false), 'blog paragraph embeddings')
   }
 }
 

@@ -12,5 +12,6 @@
 | 12/2  | Set up supabase sql tables, Google OAuth, Resend email, Supabase RLS for customers, coaches, & admins, & tests | 5.5   |
 | 12/4  | Set up development project with fake data, added delete account and cancel bookings, and more tests            | 2.5   |
 | 12/5  | Update color scheme, add logo, front end changes with calandar, offers, and photo carosuel with tests          | 4     |
+| 12/7  | Learn diff between migrations and edge functions, fix and add tests, add admin dashboard                       | 2     |
 
 ## Total: 18 hr 30 min / 30 hr

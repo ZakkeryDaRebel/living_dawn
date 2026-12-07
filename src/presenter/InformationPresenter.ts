@@ -2,10 +2,10 @@ import { supabaseServiceFactory } from '../model/SupabaseService'
 import type { ServicePort } from '../model/Service'
 import type { ServiceFactory } from '../model/ServiceFactory'
 import type { SupabaseService } from '../model/SupabaseService'
-import type { ServiceListing } from '../model/types'
+import type { BlogPost, BlogPostPreview, ServiceListing } from '../model/types'
 import { Presenter, type View } from './Presenter'
 
-export type InformationBackend = ServicePort<SupabaseService, 'getPublishedPodcasts' | 'getActiveCoaches' | 'getServices'>
+export type InformationBackend = ServicePort<SupabaseService, 'getPublishedPodcasts' | 'getActiveCoaches' | 'getServices' | 'getPublishedBlogPosts' | 'getPublishedBlogPost'>
 
 export type InformationItem = { title: string; description: string; href?: string; label?: string }
 export type InformationCoach = {
@@ -16,27 +16,28 @@ export type InformationCoach = {
   credentials: string | null
   specialties: string[]
 }
-export type InformationPageData = { eyebrow: string; title: string; intro: string; items: InformationItem[]; coaches: InformationCoach[]; services: ServiceListing[] }
+export type InformationPageData = { eyebrow: string; title: string; intro: string; items: InformationItem[]; coaches: InformationCoach[]; services: ServiceListing[]; blogPosts: BlogPostPreview[] }
 
 export interface InformationPageView extends View {
   showPage(page: InformationPageData): void
+  showBlogPost?(post: BlogPost | null): void
 }
 
 const pages: Record<string, InformationPageData> = {
   blog: {
     eyebrow: 'Notes for your everyday', title: 'The Living Dawn journal',
     intro: 'Thoughtful reads on movement, nourishment, rest, and making small changes that last.',
-    items: [], coaches: [], services: [],
+    items: [], coaches: [], services: [], blogPosts: [],
   },
   podcasts: {
     eyebrow: 'Listen in', title: 'The Living Dawn podcast',
     intro: 'Conversations and short reflections for a more grounded, connected approach to health.',
-    items: [], coaches: [], services: [],
+    items: [], coaches: [], services: [], blogPosts: [],
   },
   offerings: {
     eyebrow: 'Find your next step', title: 'Ways to work together',
     intro: 'Every offering is designed to meet you where you are, with practical support and room to grow at your own pace.',
-    items: [],
+    items: [], blogPosts: [],
     coaches: [], services: [],
   },
   about: {
@@ -46,7 +47,7 @@ const pages: Record<string, InformationPageData> = {
       { title: 'Our approach', description: 'We focus on your strengths and priorities. Together, we find practical next steps that fit the life you have.' },
       { title: 'Our promise', description: 'You deserve support that feels collaborative, inclusive, and grounded in your own definition of health.' },
     ],
-    coaches: [], services: [],
+    coaches: [], services: [], blogPosts: [],
   },
 }
 
@@ -64,7 +65,13 @@ export class InformationPresenter extends Presenter<InformationPageView, Informa
 
   async load(): Promise<void> {
     const template = pages[this.pageKey] ?? pages.about
-    const page = { ...template, items: [...template.items], coaches: [...template.coaches], services: [...template.services] }
+    const page = { ...template, items: [...template.items], coaches: [...template.coaches], services: [...template.services], blogPosts: [...template.blogPosts] }
+    if (this.pageKey === 'blog') {
+      const posts = await this.doFailureReportingOperation(
+        () => this.service.getPublishedBlogPosts(), undefined, 'journal posts',
+      )
+      if (posts) page.blogPosts = posts
+    }
     if (this.pageKey === 'offerings') {
       const services = await this.doFailureReportingOperation(
         () => this.service.getServices(), undefined, 'available services',
@@ -102,6 +109,14 @@ export class InformationPresenter extends Presenter<InformationPageView, Informa
       }
     }
     this.view.showPage(page)
+  }
+
+  async loadBlogPost(slug: string): Promise<void> {
+    if (this.pageKey !== 'blog' || !this.view.showBlogPost) return
+    const post = await this.doFailureReportingOperation(
+      () => this.service.getPublishedBlogPost(slug), undefined, 'journal post',
+    )
+    if (post !== undefined) this.view.showBlogPost(post)
   }
 }
 

@@ -168,6 +168,34 @@ export type AdminDashboardData = {
 
 export type CoachServiceDisposition = 'keep' | 'transfer' | 'delete'
 
+export type BlogPostPreview = {
+  id: string
+  slug: string
+  title: string
+  excerpt: string | null
+  cover_image_url: string | null
+  published_at: string
+}
+
+export type BlogPost = BlogPostPreview & { body_markdown: string }
+
+export type AdminBlogPost = BlogPost & {
+  status: 'draft' | 'published'
+  embedding_status: 'pending' | 'processing' | 'ready' | 'failed'
+  created_at: string
+  updated_at: string
+}
+
+export type BlogPostInput = {
+  id: string | null
+  title: string
+  slug: string
+  excerpt: string
+  body_markdown: string
+  cover_image_url: string
+  status: 'draft' | 'published'
+}
+
 export type UserInfo = {
   userId: string | null
   email: string | null

@@ -135,6 +135,49 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
 .admin-coach-form label:nth-child(2) textarea { resize: vertical; }
 .admin-coach-form label span { color: #718493; font-weight: 400; }
 .admin-coach-form .admin-actions { grid-column: span 2; }
+.admin-tabs { display: flex; gap: 9px; margin: -15px 0 24px; border-bottom: 1px solid var(--line); }
+.admin-tabs button { padding: 11px 16px; border: 0; border-bottom: 2px solid transparent; color: var(--muted); background: transparent; font: inherit; font-size: 12px; cursor: pointer; }
+.admin-tabs button.active { border-color: var(--dawn-peach); color: var(--deep-blue); font-weight: 700; }
+.admin-blog-layout { display: grid; grid-template-columns: minmax(240px, .75fr) minmax(0, 1.4fr); align-items: start; gap: 18px; }
+.admin-blog-list, .admin-blog-editor { min-width: 0; margin: 0; }
+.admin-blog-post-list { display: grid; }
+.admin-blog-post-row { display: flex; align-items: center; justify-content: space-between; gap: 13px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.admin-blog-post-row:first-child { border-top: 1px solid var(--line); }
+.admin-blog-post-row > div:first-child { display: grid; gap: 5px; min-width: 0; }
+.admin-blog-post-row strong { color: var(--ink); font-size: 12px; }
+.admin-blog-post-row span, .admin-field-hint { color: #718493; font-size: 10px; text-transform: capitalize; }
+.admin-blog-form { display: grid; gap: 14px; }
+.admin-blog-form > label, .admin-markdown-heading > label { display: grid; gap: 7px; color: var(--deep-blue); font-size: 11px; font-weight: 600; }
+.admin-blog-form input, .admin-blog-form textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 6px; color: var(--deep-blue); background: white; font: inherit; font-size: 12px; }
+.admin-blog-form > label textarea { resize: vertical; }
+.admin-markdown-heading { display: flex; align-items: end; justify-content: space-between; gap: 10px; }
+.admin-markdown-heading > label span { color: #718493; font-weight: 400; }
+.admin-markdown-input { min-height: 330px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important; line-height: 1.65 !important; }
+.admin-markdown-preview { min-height: 170px; padding: 18px; border: 1px solid var(--line); border-radius: 7px; background: white; }
+.journal-grid { align-items: stretch; }
+.journal-card { display: flex; flex-direction: column; align-items: flex-start; }
+.journal-card .card-index { margin: 20px 0 12px; }
+.journal-card > p { flex: 1; }
+.journal-card-cover { width: calc(100% + 48px); max-width: none; height: 180px; margin: -26px -24px 0; object-fit: cover; }
+.journal-article { max-width: 760px; margin: 0 auto; padding: 8px 0 30px; }
+.journal-article > .text-link { display: inline-block; margin: 0 0 28px; }
+.journal-article-cover { display: block; width: 100%; max-height: 430px; margin: 0 0 35px; border-radius: 10px; object-fit: cover; }
+.journal-article > .eyebrow { margin-bottom: 12px; }
+.journal-article > h2 { margin: 0 0 14px; color: var(--ink); font: 500 clamp(32px, 5vw, 48px)/1.1 'Playfair Display', Georgia, serif; }
+.journal-article-excerpt { margin: 0 0 28px; color: var(--muted); font-size: 15px; line-height: 1.7; }
+.blog-markdown { color: var(--ink); font-size: 14px; line-height: 1.9; overflow-wrap: anywhere; }
+.blog-markdown p { margin: 0 0 20px; }
+.blog-markdown h2, .blog-markdown h3, .blog-markdown h4 { margin: 30px 0 12px; color: var(--deep-blue); font-family: 'Playfair Display', Georgia, serif; font-weight: 500; line-height: 1.2; }
+.blog-markdown h2 { font-size: 30px; }
+.blog-markdown h3 { font-size: 24px; }
+.blog-markdown h4 { font-size: 19px; }
+.blog-markdown ul, .blog-markdown ol { margin: 0 0 20px; padding-left: 25px; }
+.blog-markdown li { padding-left: 3px; margin: 4px 0; }
+.blog-markdown blockquote { margin: 22px 0; padding: 5px 0 5px 18px; border-left: 2px solid var(--dawn-peach); color: var(--muted); font-family: 'Playfair Display', Georgia, serif; font-size: 18px; font-style: italic; }
+.blog-markdown pre { overflow-x: auto; padding: 14px; border-radius: 7px; color: var(--cream); background: var(--deep-blue); font-size: 12px; }
+.blog-markdown code { padding: 2px 4px; border-radius: 4px; background: rgba(120,149,178,.16); font: .9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+.blog-markdown pre code { padding: 0; color: inherit; background: none; }
+.blog-markdown a { color: #526F88; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .page-intro { max-width: 710px; margin: 0 0 49px; }
 .page-intro .eyebrow { margin-bottom: 14px; }
 .page-intro h1 { font-size: clamp(46px, 6vw, 68px); letter-spacing: -2px; line-height: 1.05; margin: 0 0 18px; }
@@ -372,6 +415,9 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
   .admin-section-heading { align-items: flex-start; flex-direction: column; gap: 8px; }
   .admin-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-confirm-options, .admin-coach-form { grid-template-columns: 1fr; }
+  .admin-blog-layout { grid-template-columns: 1fr; }
+  .admin-blog-post-row { align-items: flex-start; flex-direction: column; }
+  .admin-markdown-input { min-height: 250px; }
   .admin-coach-form label:nth-child(2), .admin-coach-form .admin-actions { grid-column: auto; }
   .admin-actions { align-items: flex-start; flex-direction: column; gap: 10px; }
   .admin-table { min-width: 540px; }

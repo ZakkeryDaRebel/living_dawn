@@ -10,7 +10,7 @@ import { AppPresenter } from './presenter/AppPresenter'
 import './App.css'
 
 function pageFromHash(): PageKey {
-  const value = window.location.hash.replace('#', '')
+  const value = window.location.hash.replace('#', '').split('/')[0]
   return ['services', 'account', 'blog', 'podcasts', 'offerings', 'about', 'manage', 'admin'].includes(value)
     ? value as PageKey
     : 'services'

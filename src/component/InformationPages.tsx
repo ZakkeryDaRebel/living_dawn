@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ServiceListing } from '../model/types'
+import type { BlogPost } from '../model/types'
 import { serviceCategories } from '../model/types'
 import {
   defaultInformationPresenterFactory,
@@ -8,6 +9,7 @@ import {
   type InformationPresenterFactory,
 } from '../presenter/InformationPresenter'
 import { ServicePhotoCarousel } from './ServicePhotoCarousel'
+import { BlogMarkdown } from './BlogMarkdown'
 
 type InformationPageProps = { presenterFactory?: InformationPresenterFactory }
 const logoFallback = '/Living%20Dawn%20Logo.png'
@@ -38,19 +40,47 @@ function InformationItemCard({ item, index, pageKey }: { item: InformationItem; 
 }
 
 function InformationPage({ pageKey, presenterFactory = defaultInformationPresenterFactory }: { pageKey: string } & InformationPageProps) {
-  const [page, setPage] = useState<InformationPageData>({ eyebrow: '', title: '', intro: '', items: [], coaches: [], services: [] })
+  const [page, setPage] = useState<InformationPageData>({ eyebrow: '', title: '', intro: '', items: [], coaches: [], services: [], blogPosts: [] })
+  const [selectedBlogPost, setSelectedBlogPost] = useState<BlogPost | null>(null)
+  const [blogPostLoading, setBlogPostLoading] = useState(false)
+  const [blogSlug, setBlogSlug] = useState(() => pageKey === 'blog' ? window.location.hash.replace(/^#blog\/?/, '') : '')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const presenter = useMemo(() => presenterFactory({ showPage: setPage, showError: setError }, pageKey), [pageKey, presenterFactory])
+  const presenter = useMemo(() => presenterFactory({ showPage: setPage, showBlogPost: setSelectedBlogPost, showError: setError }, pageKey), [pageKey, presenterFactory])
   useEffect(() => {
     let mounted = true
     void presenter.load().finally(() => { if (mounted) setLoading(false) })
     return () => { mounted = false }
   }, [presenter])
+  useEffect(() => {
+    if (pageKey !== 'blog') return
+    const syncSlug = () => setBlogSlug(window.location.hash.replace(/^#blog\/?/, ''))
+    window.addEventListener('hashchange', syncSlug)
+    return () => window.removeEventListener('hashchange', syncSlug)
+  }, [pageKey])
+  useEffect(() => {
+    if (pageKey !== 'blog') return
+    if (!blogSlug) { setSelectedBlogPost(null); setBlogPostLoading(false); return }
+    setSelectedBlogPost(null)
+    setBlogPostLoading(true)
+    void presenter.loadBlogPost(blogSlug).finally(() => setBlogPostLoading(false))
+  }, [blogSlug, pageKey, presenter])
   return <section className="inner-page information-page">
     <div className="page-intro"><p className="eyebrow">{page.eyebrow}</p><h1>{page.title}</h1><p>{page.intro}</p></div>
     {error && <p className="error-banner" role="alert">{error}</p>}
-    {pageKey === 'about' ? <>
+    {pageKey === 'blog' ? loading ? <p className="loading-state">Gathering the journal…</p> : blogPostLoading ? <p className="loading-state">Opening the journal post…</p> : selectedBlogPost ? <article className="journal-article">
+      <a className="text-link" href="#blog">← Back to the journal</a>
+      {selectedBlogPost.cover_image_url && <img className="journal-article-cover" src={selectedBlogPost.cover_image_url} alt="" />}
+      <p className="eyebrow">{selectedBlogPost.published_at && new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(new Date(selectedBlogPost.published_at))}</p>
+      <h2>{selectedBlogPost.title}</h2>
+      {selectedBlogPost.excerpt && <p className="journal-article-excerpt">{selectedBlogPost.excerpt}</p>}
+      <BlogMarkdown markdown={selectedBlogPost.body_markdown} />
+    </article> : blogSlug ? <div className="empty-state compact"><h3>We couldn’t find that journal post.</h3><a className="text-link" href="#blog">Return to the journal →</a></div> : page.blogPosts.length ? <div className="information-grid journal-grid">{page.blogPosts.map((post) => <article className="information-card journal-card" key={post.id}>
+      {post.cover_image_url && <img className="journal-card-cover" src={post.cover_image_url} alt="" />}
+      <span className="card-index">{new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(new Date(post.published_at))}</span>
+      <h2>{post.title}</h2><p>{post.excerpt || 'A new reflection from Living Dawn.'}</p>
+      <a className="text-link" href={`#blog/${post.slug}`}>Read article →</a>
+    </article>)}</div> : <div className="empty-state compact"><h3>New writing is on its way.</h3><p>Check back soon for thoughtful notes from Living Dawn.</p></div> : pageKey === 'about' ? <>
       <section className="company-info" aria-labelledby="company-info-heading">
         <h2 className="subheading" id="company-info-heading">The company</h2>
         <div className="information-grid">{page.items.map((item, index) => <InformationItemCard key={item.title} item={item} index={index} pageKey={pageKey} />)}</div>

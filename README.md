@@ -24,6 +24,7 @@ For my System Design, I still need to figure out if I want to use Firebase or no
 - `src/model/` contains the abstract service parent, Supabase service and its factory, and shared application types.
 - `supabase/migrations/` contains the PostgreSQL schema, row-level security policies, capacity validation, booking RPCs, and account data-retention behavior.
 - `supabase/functions/delete-account/` contains the authenticated Edge Function that verifies the signed-in user and confirmation phrase before deleting a customer account.
+- `supabase/functions/embed-blog-post/` creates one OpenAI embedding per non-empty Markdown block, using a Supabase Edge Function secret so the API key never reaches the browser.
 
 Presenters receive a typed service factory so unit tests can supply mocked service instances. `ManagementPresenter` validates and normalizes Coach Studio form input before sending typed values to the model.
 
@@ -68,6 +69,9 @@ TODO:
 
 - [ ] Purchase a domain for Living Dawn, optionally use an `auth` subdomain for authentication email, verify it in Resend, add the required DNS records, and set the verified From address in Supabase SMTP settings. A mailbox is only needed if replies should be received.
 - [ ] ChatGPT's Phase 6 of setting up Stripe
+- [ ] Add logo with no white lines
+- [ ] Look through the code myself to understand it (no vibe coding)
+- [ ] Figure out email templates and such information with Resend (Step 9.5), and if I want Supabase Cron to send out email notifications 24 hours before through Resend (Step 9.6)
 
 ## Coach and admin access
 
@@ -87,6 +91,19 @@ insert into public.coaches (profile_id)
 select id from auth.users where lower(email) = lower('coach@example.com')
 on conflict (profile_id) do nothing;
 ```
+
+## Journal publishing and embeddings
+
+The Admin Dashboard has **Business** and **Blog** sections. Blog posts are stored as Markdown text in `public.blog_posts`; the Journal reads published posts from Supabase and renders each article automatically. No Markdown file or redeployment is needed for each post. Public row-level security exposes only published posts, while draft editing and publishing require an admin account.
+
+To enable blog publishing and paragraph embeddings in each Supabase project:
+
+1. Apply `20261214000000_blog_posts_and_embeddings.sql` after the other schema migrations.
+2. Deploy `supabase/functions/embed-blog-post/` to that project.
+3. In the Supabase Dashboard, add `OPENAI_API_KEY` under the project's Edge Function secrets. Optionally add `PUBLIC_SITE_URL` so embedding source links use the deployed site URL. Keep the OpenAI key out of `config.public.json`, `config.secret.json`, the repository, and frontend code.
+4. Publish or save a post from Admin Dashboard → Blog. The function sends each non-empty Markdown block to OpenAI's `text-embedding-3-small` model and stores its 1536-dimensional vector in `content_chunks`. Failed embedding jobs can be retried from the post list.
+
+Apply the migration and deploy the function to development first, then repeat for production. The embedding function requires a working OpenAI API key and API access; without it, the post still saves, but its embeddings need to be retried after configuration.
 
 ## Daily Goals
 

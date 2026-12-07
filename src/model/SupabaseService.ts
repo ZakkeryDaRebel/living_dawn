@@ -11,6 +11,10 @@ import type {
   AdminMonthlyRevenue,
   AdminPendingPayment,
   AdminUserRole,
+  AdminBlogPost,
+  BlogPost,
+  BlogPostInput,
+  BlogPostPreview,
   AccountProfile,
   Booking,
   CoachProfile,
@@ -396,6 +400,55 @@ export class SupabaseService extends Service {
       requested_profile_image_url: profile.profile_image_url,
     })
     if (error) throw error
+  }
+
+  async getAdminBlogPosts(): Promise<AdminBlogPost[]> {
+    const { data, error } = await this.supabase.from('blog_posts')
+      .select('id,slug,title,excerpt,body_markdown,cover_image_url,status,published_at,embedding_status,created_at,updated_at')
+      .order('updated_at', { ascending: false })
+    if (error) throw error
+    return data as AdminBlogPost[]
+  }
+
+  async saveAdminBlogPost(input: BlogPostInput): Promise<{ id: string; embeddingError: string | null }> {
+    const { data: id, error } = await this.supabase.rpc('admin_save_blog_post', {
+      requested_post_id: input.id,
+      requested_title: input.title,
+      requested_slug: input.slug,
+      requested_excerpt: input.excerpt,
+      requested_body_markdown: input.body_markdown,
+      requested_cover_image_url: input.cover_image_url,
+      requested_status: input.status,
+    })
+    if (error) throw error
+    return { id: String(id), embeddingError: await this.generateAdminBlogEmbeddings(String(id)) }
+  }
+
+  async generateAdminBlogEmbeddings(postId: string): Promise<string | null> {
+    const { error } = await this.supabase.functions.invoke('embed-blog-post', { body: { post_id: postId } })
+    if (!error) return null
+    if (error instanceof FunctionsHttpError) {
+      const response = await error.context.json().catch(() => null) as { error?: string } | null
+      return response?.error ?? 'The post was saved, but embeddings could not be generated.'
+    }
+    return error.message || 'The post was saved, but embeddings could not be generated.'
+  }
+
+  async getPublishedBlogPosts(): Promise<BlogPostPreview[]> {
+    const { data, error } = await this.supabase.from('blog_posts')
+      .select('id,slug,title,excerpt,cover_image_url,published_at')
+      .eq('status', 'published').lte('published_at', new Date().toISOString())
+      .order('published_at', { ascending: false })
+    if (error) throw error
+    return data as BlogPostPreview[]
+  }
+
+  async getPublishedBlogPost(slug: string): Promise<BlogPost | null> {
+    const { data, error } = await this.supabase.from('blog_posts')
+      .select('id,slug,title,excerpt,body_markdown,cover_image_url,published_at')
+      .eq('slug', slug).eq('status', 'published').lte('published_at', new Date().toISOString()).maybeSingle()
+    if (error) throw error
+    return data as BlogPost | null
   }
 
   async getManagerCoachOptions(): Promise<CoachProfile[]> {
