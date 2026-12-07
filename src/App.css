@@ -1,7 +1,7 @@
 #root { min-height: 100vh; }
 .site-shell { width: 100%; min-height: 100vh; margin: 0; overflow: hidden; background: var(--cream); }
 .site-header { height: 90px; display: flex; align-items: center; justify-content: space-between; gap: 26px; padding: 0 7.2%; border-bottom: 1px solid rgba(255,244,233,.2); background: var(--deep-blue); }
-.brand-logo-link { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 72px; height: 72px; }
+.brand-name-link { display: inline-flex; flex: 0 0 auto; align-items: center; color: var(--cream); font-family: 'Playfair Display', Georgia, serif; font-size: clamp(19px, 1.8vw, 25px); font-weight: 500; letter-spacing: .02em; text-decoration: none; white-space: nowrap; }
 .brand-logo { display: block; width: 100%; height: 100%; object-fit: contain; }
 .site-header nav { display: flex; gap: clamp(14px, 2.1vw, 31px); align-items: center; }
 .nav-link { color: var(--cream); text-decoration: none; font-size: 12px; white-space: nowrap; transition: color .2s; }
@@ -291,7 +291,7 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
 }
 @media (max-width: 680px) {
   .site-header { height: auto; min-height: 78px; padding: 15px 20px 12px; display: block; }
-  .site-header > .brand-logo-link { display: flex; margin-bottom: 13px; }
+  .site-header > .brand-name-link { display: flex; margin-bottom: 13px; }
   .site-header nav { overflow-x: auto; gap: 20px; padding: 2px 0 5px; scrollbar-width: none; }
   .site-header nav::-webkit-scrollbar { display: none; }
   .nav-link { font-size: 11px; }

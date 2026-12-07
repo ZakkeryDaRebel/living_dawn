@@ -13,8 +13,8 @@ const links: { key: PageKey; label: string }[] = [
 export function SiteHeader({ activePage, canManage }: { activePage: PageKey; canManage: boolean }) {
   return (
     <header className="site-header">
-      <a className="brand-logo-link" href="#services" aria-label="Living Dawn home">
-        <img className="brand-logo" src="/Living%20Dawn%20Logo.png" alt="" />
+      <a className="brand-name-link" href="#services" aria-label="Living Dawn home">
+        Living Dawn
       </a>
       <nav aria-label="Main navigation">
         {links.filter(({ key }) => key !== 'manage' || canManage).map(({ key, label }) => (
