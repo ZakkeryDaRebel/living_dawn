@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { anything, instance, mock, when } from 'ts-mockito'
 import type { Booking } from '../../src/model/types'
 import type { SupabaseService } from '../../src/model/SupabaseService'
@@ -55,7 +55,10 @@ describe('AccountPage signed-in integration', () => {
     fireEvent.click(container.querySelector('.form-submit')!)
 
     expect(await screen.findByRole('status')).toHaveTextContent('You’re signed in.')
-    authCallback?.('SIGNED_IN', 'customer@livingdawn.test')
+    await act(async () => {
+      authCallback?.('SIGNED_IN', 'customer@livingdawn.test')
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
     expect(await screen.findByRole('heading', { name: 'Welcome, customer@livingdawn.test' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Slow Flow Yoga' })).toBeInTheDocument()
     expect(screen.getByText('$18.00')).toBeInTheDocument()

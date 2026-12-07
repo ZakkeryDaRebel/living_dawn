@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { anything, instance, mock, when, verify } from 'ts-mockito'
 import { AccountPage } from '../../src/component/AccountPage'
 import { UserInfoProvider } from '../../src/component/userInfo/UserInfoProvider'
@@ -44,7 +44,10 @@ describe('AccountPage recovery and email-link modes', () => {
     fireEvent.click(container.querySelector('.form-submit')!)
     expect(await screen.findByRole('status')).toHaveTextContent('sign-in link is on its way')
 
-    authCallback?.('PASSWORD_RECOVERY', 'member@example.test')
+    await act(async () => {
+      authCallback?.('PASSWORD_RECOVERY', 'member@example.test')
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
     expect(await screen.findByRole('heading', { name: 'Choose a new password' })).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'different-password' } })
     fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'other-password' } })

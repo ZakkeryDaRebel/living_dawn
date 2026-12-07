@@ -199,7 +199,7 @@ export function AccountPage({ presenterFactory = defaultAccountPresenterFactory 
               setMessage('')
               void presenter.changeCoachProfilePhoto(file).then((saved) => { if (saved) input.value = '' })
             }} /></label><p className="form-hint">JPEG, PNG, or WebP · up to 10 MB</p>
-              {profile.profile_image_url && <button className="text-button danger-link" type="button" disabled={profilePhotoSaving || deletingAccount} onClick={() => void presenter.removeCoachProfilePhoto()}>{profilePhotoSaving ? 'Saving…' : 'Remove current photo'}</button>}
+              {profile.profile_image_url && <button className="text-button danger-link" type="button" disabled={profilePhotoSaving || deletingAccount} onClick={() => { setError(''); setMessage(''); void presenter.removeCoachProfilePhoto() }}>{profilePhotoSaving ? 'Saving…' : 'Remove current photo'}</button>}
             </div>
           </div>
         </section>}

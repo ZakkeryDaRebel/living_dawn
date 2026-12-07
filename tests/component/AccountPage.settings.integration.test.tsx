@@ -70,9 +70,11 @@ describe('AccountPage account settings and booking history integration', () => {
 
     const file = new File(['portrait'], 'portrait.png', { type: 'image/png' })
     fireEvent.change(screen.getByLabelText('Choose a new photo'), { target: { files: [file] } })
-    await waitFor(() => verify(backend.uploadMyCoachProfilePhoto(anything())).once())
+    expect(await screen.findByRole('status')).toHaveTextContent('Your coach profile photo has been updated.')
+    verify(backend.uploadMyCoachProfilePhoto(anything())).once()
     fireEvent.click(await screen.findByRole('button', { name: 'Remove current photo' }))
-    await waitFor(() => verify(backend.removeMyCoachProfilePhoto()).once())
+    expect(await screen.findByRole('status')).toHaveTextContent('Your coach profile photo has been removed.')
+    verify(backend.removeMyCoachProfilePhoto()).once()
   })
 
   it('separates future and past bookings, including expired holds and records without sessions', async () => {
@@ -94,6 +96,7 @@ describe('AccountPage account settings and booking history integration', () => {
     render(<UserInfoProvider><EnableAuth /><AccountPage presenterFactory={(view) => new AccountPresenter(view, { create: () => instance(backend) })} /></UserInfoProvider>)
     fireEvent.click(screen.getByRole('button', { name: 'Enable auth' }))
     expect(await screen.findByRole('heading', { name: 'Welcome, Coach Taylor' })).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelectorAll('.account-card > .booking-list .booking-row')).toHaveLength(2))
     expect(screen.getByRole('heading', { name: 'Your bookings' })).toBeInTheDocument()
     const upcomingRows = document.querySelectorAll('.account-card > .booking-list .booking-row')
     expect(upcomingRows).toHaveLength(2)
