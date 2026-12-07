@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AccountPage } from './component/AccountPage'
+import { AdminDashboardPage } from './component/AdminDashboardPage'
 import { AboutPage, BlogPage, PodcastPage, WhatWeOfferPage } from './component/InformationPages'
 import { ManagementPage } from './component/ManagementPage'
 import { ServicePage } from './component/ServicePage'
@@ -10,7 +11,7 @@ import './App.css'
 
 function pageFromHash(): PageKey {
   const value = window.location.hash.replace('#', '')
-  return ['services', 'account', 'blog', 'podcasts', 'offerings', 'about', 'manage'].includes(value)
+  return ['services', 'account', 'blog', 'podcasts', 'offerings', 'about', 'manage', 'admin'].includes(value)
     ? value as PageKey
     : 'services'
 }
@@ -38,7 +39,7 @@ function App() {
 
   return (
     <div className="site-shell">
-      <SiteHeader activePage={page} canManage={canManage} />
+      <SiteHeader activePage={page} canManage={canManage} isAdmin={userInfo.isAdmin} />
       <main>
         {appError && <p className="error-banner" role="alert">{appError}</p>}
         {page === 'services' && <ServicePage />}
@@ -48,6 +49,7 @@ function App() {
         {page === 'offerings' && <WhatWeOfferPage />}
         {page === 'about' && <AboutPage />}
         {page === 'manage' && <ManagementPage />}
+        {page === 'admin' && <AdminDashboardPage />}
       </main>
       <footer className="site-footer">
         <a className="brand-logo-link footer-brand-logo" href="#services" aria-label="Living Dawn home">

@@ -286,7 +286,7 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
               </div>
               <p className="manager-help">Email or phone is shown only when the customer opted in to notifications through that channel.</p>
             </> : <p className="manager-empty">Choose a session to see its bookings.</p>}
-          </> : <p className="manager-empty">No public upcoming sessions have more than one non-cancelled booking yet.</p>}
+          </> : <p className="manager-empty">{access.isAdmin && coachId !== access.userId ? 'Attendee names and contact details are only available to the assigned active coach.' : 'No public upcoming sessions have more than one non-cancelled booking yet.'}</p>}
         </div>
       </section>}
 

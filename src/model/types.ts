@@ -118,6 +118,56 @@ export type ManagerAccess = {
   isAdmin: boolean
 }
 
+export type AdminDashboardMetrics = {
+  registered_customers: number
+  registrations_7d: number
+  deletions_7d: number
+  registrations_month: number
+  deletions_month: number
+}
+
+export type AdminMonthlyRevenue = {
+  revenue_month: string
+  currency: string
+  revenue_cents: number
+}
+
+export type AdminPendingPayment = {
+  payment_id: string
+  status: 'pending' | 'processing'
+  method: string
+  amount_cents: number
+  currency: string
+  created_at: string
+  service_name: string
+  session_starts_at: string
+}
+
+export type AdminUserRole = {
+  user_id: string
+  full_name: string
+  role: 'Admin' | 'Coach' | 'Coach (inactive)' | 'Customer'
+}
+
+export type AdminCoachProfile = {
+  user_id: string
+  full_name: string
+  bio: string | null
+  credentials: string | null
+  specialties: string[]
+  profile_image_url: string | null
+  is_active: boolean
+}
+
+export type AdminDashboardData = {
+  metrics: AdminDashboardMetrics
+  monthlyRevenue: AdminMonthlyRevenue[]
+  pendingPayments: AdminPendingPayment[]
+  users: AdminUserRole[]
+}
+
+export type CoachServiceDisposition = 'keep' | 'transfer' | 'delete'
+
 export type UserInfo = {
   userId: string | null
   email: string | null

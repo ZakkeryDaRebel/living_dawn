@@ -5,6 +5,12 @@ import { Service } from './Service'
 import type { ServiceFactory } from './ServiceFactory'
 import type {
   AvailabilityOverride,
+  AdminCoachProfile,
+  AdminDashboardData,
+  AdminDashboardMetrics,
+  AdminMonthlyRevenue,
+  AdminPendingPayment,
+  AdminUserRole,
   AccountProfile,
   Booking,
   CoachProfile,
@@ -15,6 +21,7 @@ import type {
   ServiceListing,
   Session,
   WeeklyAvailability,
+  CoachServiceDisposition,
 } from './types'
 
 // Vercel injects these public values at build time. Preview deployments can
@@ -332,6 +339,65 @@ export class SupabaseService extends Service {
     }
   }
 
+  async getAdminDashboardData(): Promise<AdminDashboardData> {
+    const [metricsResult, revenueResult, paymentsResult, usersResult] = await Promise.all([
+      this.supabase.rpc('get_admin_dashboard_metrics'),
+      this.supabase.rpc('get_admin_monthly_revenue'),
+      this.supabase.rpc('get_admin_pending_payments'),
+      this.supabase.rpc('get_admin_user_roles'),
+    ])
+    for (const result of [metricsResult, revenueResult, paymentsResult, usersResult]) {
+      if (result.error) throw result.error
+    }
+    return {
+      metrics: (metricsResult.data?.[0] ?? {
+        registered_customers: 0,
+        registrations_7d: 0,
+        deletions_7d: 0,
+        registrations_month: 0,
+        deletions_month: 0,
+      }) as AdminDashboardMetrics,
+      monthlyRevenue: (revenueResult.data ?? []) as AdminMonthlyRevenue[],
+      pendingPayments: (paymentsResult.data ?? []) as AdminPendingPayment[],
+      users: (usersResult.data ?? []) as AdminUserRole[],
+    }
+  }
+
+  async getAdminCoachProfile(userId: string): Promise<AdminCoachProfile | null> {
+    const { data, error } = await this.supabase.rpc('get_admin_coach_profile', { requested_user_id: userId })
+    if (error) throw error
+    return (data?.[0] as AdminCoachProfile | undefined) ?? null
+  }
+
+  async setAdminCoachRole(
+    userId: string,
+    active: boolean,
+    serviceAction: CoachServiceDisposition = 'keep',
+    transferTo: string | null = null,
+  ): Promise<{ deleted_services: number; preserved_services: number }> {
+    const { data, error } = await this.supabase.rpc('admin_set_coach_role', {
+      requested_user_id: userId,
+      requested_active: active,
+      requested_service_action: serviceAction,
+      requested_transfer_to: transferTo,
+    })
+    if (error) throw error
+    return (data?.[0] as { deleted_services: number; preserved_services: number } | undefined)
+      ?? { deleted_services: 0, preserved_services: 0 }
+  }
+
+  async updateAdminCoachProfile(profile: Omit<AdminCoachProfile, 'is_active' | 'user_id'> & { user_id: string }): Promise<void> {
+    const { error } = await this.supabase.rpc('admin_update_coach_profile', {
+      requested_user_id: profile.user_id,
+      requested_full_name: profile.full_name,
+      requested_bio: profile.bio,
+      requested_credentials: profile.credentials,
+      requested_specialties: profile.specialties,
+      requested_profile_image_url: profile.profile_image_url,
+    })
+    if (error) throw error
+  }
+
   async getManagerCoachOptions(): Promise<CoachProfile[]> {
     const { data, error } = await this.supabase.rpc('list_managed_coaches')
     if (error) throw error
@@ -339,6 +405,7 @@ export class SupabaseService extends Service {
   }
 
   async getManagerDashboard(coachId: string): Promise<ManagerDashboardData> {
+    const currentAccess = await this.getManagerAccess()
     const [serviceResult, weeklyResult, overrideResult] = await Promise.all([
       this.supabase.from('services')
       .select('id,coach_id,name,short_description,service_type,category,base_price_cents,currency,duration_minutes,service_image_paths,is_published,is_active')
@@ -371,7 +438,9 @@ export class SupabaseService extends Service {
       sessions,
       weeklyAvailability: weeklyResult.data as WeeklyAvailability[],
       overrides: overrideResult.data as AvailabilityOverride[],
-      sessionBookings: await this.getManagedSessionBookings(coachId),
+      sessionBookings: currentAccess.isAdmin && currentAccess.userId !== coachId
+        ? []
+        : await this.getManagedSessionBookings(coachId),
     }
   }
 

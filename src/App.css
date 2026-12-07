@@ -100,6 +100,41 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
 .quote-band blockquote { max-width: 680px; margin: 12px auto 12px; color: var(--ink); font: 500 clamp(27px, 4vw, 40px)/1.2 'Playfair Display', Georgia, serif; }
 .quote-band p { color: var(--deep-blue); opacity: .78; font-size: 12px; }
 .inner-page { min-height: 600px; padding: 95px 10.2% 110px; }
+.admin-dashboard { background: var(--cream); }
+.admin-panel { margin: 0 0 24px; padding: 25px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.admin-section-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 19px; }
+.admin-section-heading .eyebrow { margin: 0 0 6px; }
+.admin-section-heading h2, .admin-confirm-panel h2 { margin: 0; color: var(--ink); font: 500 26px 'Playfair Display', Georgia, serif; }
+.admin-section-heading > p { margin: 0; color: var(--muted); font-size: 11px; }
+.admin-metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 11px; }
+.admin-metric { display: grid; gap: 13px; min-height: 95px; padding: 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--cream); }
+.admin-metric span { color: var(--muted); font-size: 11px; line-height: 1.5; }
+.admin-metric strong { color: var(--deep-blue); font: 500 29px 'Playfair Display', Georgia, serif; }
+.admin-footnote { margin: 14px 0 0; color: #718493; font-size: 10px; line-height: 1.6; }
+.admin-current-revenue { margin: -3px 0 16px; color: var(--deep-blue); font-size: 13px; font-weight: 700; }
+.admin-empty { margin: 0; color: var(--muted); font-size: 12px; }
+.admin-table-scroll { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; color: var(--ink); font-size: 12px; text-align: left; }
+.admin-table th { padding: 10px 12px; border-bottom: 1px solid var(--line); color: #718493; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.admin-table td { padding: 13px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.admin-table tbody tr:last-child td { border-bottom: 0; }
+.admin-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.admin-row-actions .text-button, .admin-section-heading .text-button { padding: 3px 0; }
+.admin-status { display: inline-block; padding: 4px 8px; border-radius: 99px; color: #765C35; background: #F5EAD2; font-size: 10px; text-transform: capitalize; }
+.admin-confirm-panel { margin: 0 0 24px; padding: 26px; border: 1px solid #E1B198; border-radius: 12px; background: #FFF9F3; }
+.admin-confirm-panel > .eyebrow { margin-bottom: 7px; }
+.admin-confirm-panel > p:not(.eyebrow) { max-width: 720px; margin: 12px 0 20px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.admin-confirm-options { display: grid; grid-template-columns: repeat(2, minmax(220px, 1fr)); gap: 15px; margin-bottom: 16px; }
+.admin-confirm-options label, .admin-coach-form label, .admin-confirm-phrase { display: grid; gap: 7px; color: var(--deep-blue); font-size: 11px; font-weight: 600; }
+.admin-confirm-options select, .admin-coach-form input, .admin-coach-form textarea, .admin-confirm-phrase input { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 6px; color: var(--deep-blue); background: white; font: inherit; font-size: 12px; }
+.admin-confirm-phrase { max-width: 400px; }
+.admin-confirm-phrase strong { display: inline; color: #814F48; }
+.admin-actions { display: flex; align-items: center; gap: 18px; margin-top: 17px; }
+.admin-coach-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+.admin-coach-form label:nth-child(2) { grid-column: span 2; }
+.admin-coach-form label:nth-child(2) textarea { resize: vertical; }
+.admin-coach-form label span { color: #718493; font-weight: 400; }
+.admin-coach-form .admin-actions { grid-column: span 2; }
 .page-intro { max-width: 710px; margin: 0 0 49px; }
 .page-intro .eyebrow { margin-bottom: 14px; }
 .page-intro h1 { font-size: clamp(46px, 6vw, 68px); letter-spacing: -2px; line-height: 1.05; margin: 0 0 18px; }
@@ -333,5 +368,12 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
   .override-heading > p { margin-top: 13px; }
   .booking-row { align-items: flex-start; }
   .account-coach-photo { align-items: flex-start; flex-direction: column; }
+  .admin-panel, .admin-confirm-panel { padding: 18px 15px; }
+  .admin-section-heading { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .admin-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-confirm-options, .admin-coach-form { grid-template-columns: 1fr; }
+  .admin-coach-form label:nth-child(2), .admin-coach-form .admin-actions { grid-column: auto; }
+  .admin-actions { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .admin-table { min-width: 540px; }
   .site-footer { align-items: flex-start; flex-direction: column; gap: 10px; padding: 28px 20px; }
 }
