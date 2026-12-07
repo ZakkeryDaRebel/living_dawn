@@ -1,54 +1,13 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { openVerifiedPreview, signInPreview } from './helpers'
 
-const expectedSupabaseUrl = new URL(process.env.SUPABASE_URL!)
-const expectedPublishableKey = process.env.SUPABASE_PUBLISHABLE_KEY!
-const previewOrigin = new URL(process.env.VERCEL_DEVELOPMENT_URL!).origin
-const vercelBypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET!
 const customerEmail = process.env.PW_CUSTOMER_EMAIL!
 const customerPassword = process.env.PW_CUSTOMER_PASSWORD!
 const coachEmail = process.env.PW_COACH_EMAIL!
 const coachPassword = process.env.PW_COACH_PASSWORD!
 const serviceName = process.env.PW_BOOKING_SERVICE_NAME || 'Slow Flow Yoga'
-const bypassConfiguredPages = new WeakSet<Page>()
-
-async function configurePreviewBypass(page: Page) {
-  if (bypassConfiguredPages.has(page)) return
-  await page.route(`${previewOrigin}/**`, async (route) => {
-    await route.continue({
-      headers: {
-        ...route.request().headers(),
-        'x-vercel-protection-bypass': vercelBypassSecret,
-        'x-vercel-set-bypass-cookie': 'true',
-      },
-    })
-  })
-  bypassConfiguredPages.add(page)
-}
-
-async function openVerifiedPreview(page: Page) {
-  await configurePreviewBypass(page)
-  const serviceRequestPromise = page.waitForRequest((request) => {
-    const url = new URL(request.url())
-    return url.pathname.endsWith('/rest/v1/services')
-  })
-  await page.goto('/')
-  const request = await serviceRequestPromise
-  const requestUrl = new URL(request.url())
-  expect(requestUrl.origin, 'the preview must call the development Supabase project').toBe(expectedSupabaseUrl.origin)
-  expect(request.headers().apikey, 'the preview must use the development publishable key').toBe(expectedPublishableKey)
-}
-
-async function signIn(page: Page, email: string, password: string) {
-  await openVerifiedPreview(page)
-  await page.goto('/#account')
-  await page.getByLabel('Email address').fill(email)
-  await page.getByLabel('Password').fill(password)
-  await page.locator('.form-submit').click()
-  await expect(page.getByRole('heading', { name: email })).toBeVisible()
-}
-
 test('customer signs in and sees their saved bookings in My account', async ({ page }) => {
-  await signIn(page, customerEmail, customerPassword)
+  await signInPreview(page, customerEmail, customerPassword)
 
   const bookingRows = page.locator('.booking-row')
   await expect(bookingRows.filter({ hasText: serviceName }).first()).toBeVisible()
@@ -56,16 +15,22 @@ test('customer signs in and sees their saved bookings in My account', async ({ p
 })
 
 test('customer can reserve a seeded future session and then find it in their account', async ({ page }) => {
-  await signIn(page, customerEmail, customerPassword)
+  await signInPreview(page, customerEmail, customerPassword)
 
   const existingRows = page.locator('.booking-row').filter({ hasText: serviceName })
   await expect(existingRows.first()).toBeVisible()
+  while (await existingRows.count() > 1) {
+    const beforeCancellation = await existingRows.count()
+    await existingRows.last().getByRole('button', { name: 'Cancel booking' }).click()
+    await expect(existingRows).toHaveCount(beforeCancellation - 1)
+  }
   const existingCount = await existingRows.count()
 
   // The development seed provides two yoga sessions and starts Talia with one
   // booking. Select the other highlighted date before reserving it.
   if (existingCount === 1) {
     await openVerifiedPreview(page)
+    await page.getByLabel('Filter by service').selectOption({ label: serviceName })
     const availableDates = page.locator('.calendar-day.available')
     await expect(availableDates).toHaveCount(2)
     await availableDates.nth(1).click()
@@ -79,10 +44,17 @@ test('customer can reserve a seeded future session and then find it in their acc
   await expect(page.locator('.booking-row').filter({ hasText: serviceName })).toHaveCount(
     existingCount === 1 ? 2 : existingCount,
   )
+  if (existingCount === 1) {
+    await existingRows.last().getByRole('button', { name: 'Cancel booking' }).click()
+    await expect(existingRows).toHaveCount(1)
+    await page.reload()
+    await page.goto('/#account')
+    await expect(page.locator('.booking-row').filter({ hasText: serviceName })).toHaveCount(1)
+  }
 })
 
 test('customer can sign out and returns to the signed-out account form', async ({ page }) => {
-  await signIn(page, customerEmail, customerPassword)
+  await signInPreview(page, customerEmail, customerPassword)
   await page.getByRole('button', { name: 'Sign out' }).click()
 
   await expect(page.locator('.auth-tabs')).toBeVisible()
@@ -91,7 +63,7 @@ test('customer can sign out and returns to the signed-out account form', async (
 })
 
 test('coach can access Coach Studio while unpublished services stay hidden from visitors', async ({ page, browser }) => {
-  await signIn(page, coachEmail, coachPassword)
+  await signInPreview(page, coachEmail, coachPassword)
   await page.goto('/#manage')
   await expect(page.getByRole('heading', { name: 'Coach Studio' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Restorative Breathwork' })).toHaveCount(0)
@@ -101,7 +73,7 @@ test('coach can access Coach Studio while unpublished services stay hidden from 
   try {
     const anonymousPage = await anonymousContext.newPage()
     await openVerifiedPreview(anonymousPage)
-    await expect(anonymousPage.getByText(serviceName, { exact: true })).toBeVisible()
+    await expect(anonymousPage.locator('.calendar-session-details strong', { hasText: serviceName })).toBeVisible()
     await expect(anonymousPage.getByText('Restorative Breathwork', { exact: true })).toHaveCount(0)
     await anonymousPage.goto('/#offerings')
     await expect(anonymousPage.getByRole('heading', { name: serviceName })).toBeVisible()

@@ -21,7 +21,7 @@ describe('ServicePage integration', () => {
     }
 
     render(<ServicePage presenterFactory={(view) => new ServicePresenter(view, { create: () => backend })} />)
-    expect(await screen.findByText('Slow Flow Yoga')).toBeInTheDocument()
+    expect(await screen.findByText('Slow Flow Yoga', { selector: 'strong' })).toBeInTheDocument()
     expect(screen.getAllByRole('region').some((region) => region.getAttribute('aria-label')?.includes(new Date().getFullYear().toString()))).toBe(true)
     expect(screen.getByText('The Sunroom')).toBeInTheDocument()
 
@@ -53,7 +53,7 @@ describe('ServicePage integration', () => {
         <ServicePage presenterFactory={(view) => new ServicePresenter(view, { create: () => backend })} />
       </SupabaseConnectionContext.Provider>,
     )
-    expect(await screen.findByText('Health Coaching')).toBeInTheDocument()
+    expect(await screen.findByText('Health Coaching', { selector: 'strong' })).toBeInTheDocument()
     expect(screen.getAllByRole('region').filter((region) => region.classList.contains('month-calendar'))).toHaveLength(2)
     expect(screen.queryByText(/Preview schedule/)).not.toBeInTheDocument()
     expect(screen.getByText('Location shared after booking')).toBeInTheDocument()

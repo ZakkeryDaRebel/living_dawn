@@ -60,6 +60,37 @@ describe('ServicePresenter', () => {
     verify(view.showServices(deepEqual([serviceFixture]))).once()
     verify(view.showBookingState(null)).once()
   })
+
+  it('refreshes on realtime and timer events and supports backends without realtime', async () => {
+    jest.useFakeTimers()
+    const backend = mock<SupabaseService>()
+    const view = mock<ServicePageView>()
+    let changed: (() => void) | undefined
+    const unsubscribe = jest.fn()
+    when(backend.onSessionAvailabilityChange(anything())).thenCall((callback: () => void) => {
+      changed = callback
+      return unsubscribe
+    })
+    when(backend.getServices()).thenResolve([serviceFixture])
+    const presenter = new ServicePresenter(instance(view), { create: () => instance(backend) })
+    const stop = presenter.initialize()
+    await Promise.resolve()
+    changed?.()
+    await Promise.resolve()
+    jest.advanceTimersByTime(30_000)
+    await Promise.resolve()
+    stop()
+    expect(unsubscribe).toHaveBeenCalledTimes(1)
+    verify(backend.getServices()).times(3)
+    verify(view.showLoading(true)).once()
+
+    const noRealtime = mock<SupabaseService>()
+    const noRealtimeView = mock<ServicePageView>()
+    when(noRealtime.getServices()).thenResolve([])
+    const stopNoRealtime = new ServicePresenter(instance(noRealtimeView), { create: () => instance(noRealtime) }).initialize()
+    stopNoRealtime()
+    jest.useRealTimers()
+  })
 })
 
 describe('InformationPresenter', () => {

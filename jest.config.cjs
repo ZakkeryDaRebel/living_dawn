@@ -14,5 +14,7 @@ module.exports = {
   },
   moduleNameMapper: { '\\.(css)$': '<rootDir>/tests/styleMock.cjs' },
   setupFilesAfterEnv: ['<rootDir>/tests/jest.setup.ts'],
+  collectCoverageFrom: ['<rootDir>/src/**/*.{ts,tsx}', '!<rootDir>/src/**/*.d.ts'],
+  coverageThreshold: { global: { lines: 80.1, branches: 80.1 } },
   clearMocks: true,
 }

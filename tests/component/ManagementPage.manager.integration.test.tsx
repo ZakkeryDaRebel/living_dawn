@@ -2,7 +2,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ManagementPage } from '../../src/component/ManagementPage'
-import type { AvailabilityOverride, CoachProfile, ManagerAccess, ManagerDashboardData, ServiceListing, Session, WeeklyAvailability } from '../../src/model/types'
+import type { AvailabilityOverride, CoachProfile, ManagerAccess, ManagerDashboardData, ManagedSessionBooking, ServiceListing, Session, WeeklyAvailability } from '../../src/model/types'
 import type { ManagementPageView, ManagementPresenter } from '../../src/presenter/ManagementPresenter'
 
 const service: ServiceListing = {
@@ -31,7 +31,7 @@ const coach: CoachProfile = { profile_id: 'coach-1', full_name: 'Jordan Coach', 
 const admin: ManagerAccess = { userId: 'admin-1', coachId: null, isCoach: false, isAdmin: true }
 const coachAccess: ManagerAccess = { userId: 'coach-1', coachId: 'coach-1', isCoach: true, isAdmin: false }
 
-function renderManager(access = coachAccess) {
+function renderManager(access = coachAccess, managerDashboard = dashboard) {
   const actions = {
     initialize: jest.fn(), selectCoach: jest.fn(), createService: jest.fn().mockResolvedValue(true), createServiceWithId: jest.fn().mockResolvedValue('service-new'), validateServiceImages: jest.fn().mockReturnValue(true), uploadServiceImages: jest.fn().mockResolvedValue(true), deleteServiceImage: jest.fn().mockResolvedValue(true), updateService: jest.fn().mockResolvedValue(true),
     createSession: jest.fn(), updateSession: jest.fn(), createWeeklyAvailability: jest.fn(), updateWeeklyAvailability: jest.fn(),
@@ -41,7 +41,7 @@ function renderManager(access = coachAccess) {
     view.showAccess(access)
     view.showCoachOptions([coach])
     view.showSelectedCoach('coach-1')
-    view.showDashboard(dashboard)
+    view.showDashboard(managerDashboard)
     view.showBusy(false)
     return actions as unknown as ManagementPresenter
   })
@@ -142,5 +142,51 @@ describe('ManagementPage coach and admin workflows', () => {
     expect(screen.getByText('Administrator workspace')).toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText('Manage coach'), 'coach-1')
     expect(actions.selectCoach).toHaveBeenCalledWith('coach-1')
+  })
+
+  it('shows booking names and opted-in contact details in the session roster', async () => {
+    const user = userEvent.setup()
+    const bookingRows: ManagedSessionBooking[] = [
+      {
+        session_id: 'session-1', service_name: 'Slow Flow Yoga', starts_at: session.starts_at, ends_at: session.ends_at,
+        location: 'Studio', booking_count: 2, booking_id: 'booking-1', customer_name: 'Talia Brooks',
+        contact_email: 'customer.talia@livingdawn.test', contact_phone: '555-0182',
+      },
+      {
+        session_id: 'session-1', service_name: 'Slow Flow Yoga', starts_at: session.starts_at, ends_at: session.ends_at,
+        location: 'Studio', booking_count: 2, booking_id: 'booking-2', customer_name: 'Morgan Lane',
+        contact_email: null, contact_phone: null,
+      },
+    ]
+    const { actions } = renderManager(coachAccess, { ...dashboard, sessionBookings: bookingRows })
+    await user.click(screen.getByRole('button', { name: 'Bookings' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Choose session bookings' }), 'session-1')
+    expect(screen.getByRole('heading', { name: 'Slow Flow Yoga' })).toBeInTheDocument()
+    expect(screen.getByText('Talia Brooks')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'customer.talia@livingdawn.test' })).toHaveAttribute('href', 'mailto:customer.talia@livingdawn.test')
+    expect(screen.getByRole('link', { name: '555-0182' })).toHaveAttribute('href', 'tel:555-0182')
+    expect(screen.getByText('Morgan Lane')).toBeInTheDocument()
+    expect(screen.getByText('No contact details were shared for booking notifications.')).toBeInTheDocument()
+    expect(actions.initialize).toHaveBeenCalled()
+  })
+
+  it('handles empty roster, restricted access, and service photo controls', async () => {
+    const user = userEvent.setup()
+    const { actions } = renderManager(coachAccess, { ...dashboard, sessionBookings: [], services: [{ ...service, photos: [{ path: 'service-1/photo.png', url: 'https://images.test/photo.png' }] }] })
+    await user.click(screen.getByRole('button', { name: 'Bookings' }))
+    expect(screen.getByText('No public upcoming sessions have more than one non-cancelled booking yet.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Services' }))
+    await user.click(screen.getByRole('button', { name: /Slow Flow Yoga/ }))
+    expect(screen.getByRole('img', { name: 'Slow Flow Yoga photo 1' })).toHaveAttribute('src', 'https://images.test/photo.png')
+    await user.click(screen.getByRole('button', { name: 'Delete photo' }))
+    expect(actions.deleteServiceImage).toHaveBeenCalledWith('service-1', 'service-1/photo.png')
+    const file = new File(['photo'], 'new.png', { type: 'image/png' })
+    await user.upload(screen.getByLabelText('Add photos'), file)
+    expect(screen.getByText('1 new photo selected. Photos upload when you save.')).toBeInTheDocument()
+
+    const denied = renderManager({ userId: 'user', coachId: null, isCoach: false, isAdmin: false })
+    expect(screen.getByRole('heading', { name: 'Access restricted' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Return to the calendar →' })).toHaveAttribute('href', '#services')
+    expect(denied.actions.initialize).toHaveBeenCalled()
   })
 })

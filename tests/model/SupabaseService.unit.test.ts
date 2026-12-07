@@ -9,13 +9,22 @@ function makeService(options: {
   singles?: Record<string, QueryResult>
   auth?: Record<string, jest.Mock>
   rpcResult?: QueryResult
+  rpcResults?: Record<string, QueryResult>
   functionResult?: QueryResult
+  storageUploadError?: unknown
+  storageRemoveError?: unknown
 } = {}) {
   const calls: Array<{ table: string; method: string; args: unknown[] }> = []
   const queryResult = (table: string) => options.results?.[table] ?? { data: [], error: null }
+  const storageBucket = {
+    getPublicUrl: jest.fn((path: string) => ({ data: { publicUrl: `https://storage.example.test/${path}` } })),
+    upload: jest.fn().mockResolvedValue({ error: options.storageUploadError ?? null }),
+    remove: jest.fn().mockResolvedValue({ error: options.storageRemoveError ?? null }),
+  }
   const client = {
     auth: {
       getSession: jest.fn().mockResolvedValue({ data: { session: null }, error: null }),
+      getUser: jest.fn().mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null }),
       onAuthStateChange: jest.fn((callback) => {
         callback('SIGNED_IN', { user: { email: 'person@example.test' } })
         return { data: { subscription: { unsubscribe: jest.fn() } } }
@@ -46,19 +55,16 @@ function makeService(options: {
         Promise.resolve(result).then(resolve, reject)
       return builder
     }),
-    rpc: jest.fn().mockImplementation(() => Promise.resolve(options.rpcResult ?? { data: [], error: null })),
-    storage: {
-      from: jest.fn((bucket: string) => ({
-        getPublicUrl: jest.fn((path: string) => ({ data: { publicUrl: `https://storage.example.test/${bucket}/${path}` } })),
-        upload: jest.fn().mockResolvedValue({ error: null }),
-        remove: jest.fn().mockResolvedValue({ error: null }),
-      })),
-    },
+    rpc: jest.fn().mockImplementation((name: string) => Promise.resolve(options.rpcResults?.[name] ?? options.rpcResult ?? { data: [], error: null })),
+    storage: { from: jest.fn((bucket: string) => ({
+      ...storageBucket,
+      getPublicUrl: jest.fn((path: string) => ({ data: { publicUrl: `https://storage.example.test/${bucket}/${path}` } })),
+    })) },
     functions: {
       invoke: jest.fn().mockResolvedValue(options.functionResult ?? { data: { message: 'Account deleted.' }, error: null }),
     },
   }
-  return { service: new SupabaseService(client as unknown as SupabaseClient), client, calls }
+  return { service: new SupabaseService(client as unknown as SupabaseClient), client, calls, storageBucket }
 }
 
 describe('SupabaseService unit behavior', () => {
@@ -253,5 +259,124 @@ describe('SupabaseService unit behavior', () => {
       } as unknown as Response),
     } })
     await expect(edgeResponseFailure.service.deleteMyAccount('confirmation')).rejects.toThrow('Coach accounts must be transferred first.')
+  })
+
+  it('loads account profile and bookings, including anonymous and missing-profile cases', async () => {
+    const signedIn = makeService({
+      auth: { getUser: jest.fn().mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null }) },
+      results: {
+        profiles: { data: { full_name: 'Taylor', phone: null, booking_notifications_enabled: true, email_list_enabled: false } },
+        coaches: { data: null },
+        bookings: { data: [{ id: 'b1' }] },
+      },
+    })
+    await expect(signedIn.service.getMyAccountProfile()).resolves.toEqual({
+      user_id: 'user-1', full_name: 'Taylor', phone: null,
+      booking_notifications_enabled: true, email_list_enabled: false,
+      is_coach: false, profile_image_url: null,
+    })
+    await expect(signedIn.service.getMyBookings()).resolves.toEqual([{ id: 'b1' }])
+
+    const coach = makeService({
+      results: {
+        profiles: { data: { full_name: null, phone: '555-0100', booking_notifications_enabled: 0, email_list_enabled: 1 } },
+        coaches: { data: { profile_image_url: 'https://images.test/coach.png' } },
+      },
+    })
+    await expect(coach.service.getMyAccountProfile()).resolves.toMatchObject({
+      full_name: '', booking_notifications_enabled: false, email_list_enabled: true,
+      is_coach: true, profile_image_url: 'https://images.test/coach.png',
+    })
+    const anonymous = makeService({ auth: { getUser: jest.fn().mockResolvedValue({ data: { user: null }, error: null }) } })
+    await expect(anonymous.service.getMyAccountProfile()).resolves.toBeNull()
+    const noProfile = makeService({ results: { profiles: { data: null }, coaches: { data: null } } })
+    await expect(noProfile.service.getMyAccountProfile()).resolves.toBeNull()
+    const authFailure = makeService({ auth: { getUser: jest.fn().mockResolvedValue({ data: { user: null }, error: new Error('user lookup failed') }) } })
+    await expect(authFailure.service.getMyAccountProfile()).rejects.toThrow('user lookup failed')
+    const profileFailure = makeService({ results: { profiles: { data: null, error: new Error('profile lookup failed') } } })
+    await expect(profileFailure.service.getMyAccountProfile()).rejects.toThrow('profile lookup failed')
+    const coachFailure = makeService({ results: { profiles: { data: { full_name: 'Taylor' } }, coaches: { data: null, error: new Error('coach lookup failed') } } })
+    await expect(coachFailure.service.getMyAccountProfile()).rejects.toThrow('coach lookup failed')
+    const bookingFailure = makeService({ results: { bookings: { data: null, error: new Error('booking lookup failed') } } })
+    await expect(bookingFailure.service.getMyBookings()).rejects.toThrow('booking lookup failed')
+  })
+
+  it('updates account preferences and supports coach portrait upload, replacement, and removal', async () => {
+    const uploaded = makeService({
+      results: {
+        profiles: { data: { full_name: 'Coach', phone: null, booking_notifications_enabled: false, email_list_enabled: false } },
+        coaches: { data: { profile_image_url: 'https://project.supabase.co/storage/v1/object/public/coach-portraits/user-1/old.png' } },
+      },
+    })
+    const settings = { full_name: 'Coach Name', phone: '555-0100', booking_notifications_enabled: true, email_list_enabled: true }
+    await uploaded.service.updateMyAccountSettings(settings)
+    expect(uploaded.client.rpc).toHaveBeenCalledWith('update_my_account_settings', {
+      requested_full_name: 'Coach Name', requested_phone: '555-0100',
+      requested_booking_notifications_enabled: true, requested_email_list_enabled: true,
+    })
+    await uploaded.service.uploadMyCoachProfilePhoto(new File(['image'], 'coach.png', { type: 'image/png' }))
+    expect(uploaded.client.rpc).toHaveBeenCalledWith('update_my_coach_profile_photo', { requested_photo_url: expect.stringContaining('/coach-portraits/user-1/') })
+    await uploaded.service.removeMyCoachProfilePhoto()
+    expect(uploaded.client.rpc).toHaveBeenLastCalledWith('update_my_coach_profile_photo', { requested_photo_url: null })
+
+    const noUser = makeService({ auth: { getUser: jest.fn().mockResolvedValue({ data: { user: null }, error: null }) } })
+    await expect(noUser.service.uploadMyCoachProfilePhoto(new File(['x'], 'x.png', { type: 'image/png' }))).rejects.toThrow('Sign in to change your coach profile photo.')
+    await expect(noUser.service.removeMyCoachProfilePhoto()).rejects.toThrow('Sign in to change your coach profile photo.')
+    const badType = makeService()
+    await expect(badType.service.uploadMyCoachProfilePhoto(new File(['x'], 'x.gif', { type: 'image/gif' }))).rejects.toThrow('Choose a JPEG, PNG, or WebP profile photo.')
+    const tooLarge = makeService()
+    await expect(tooLarge.service.uploadMyCoachProfilePhoto(new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' }))).rejects.toThrow('10 MB or smaller')
+    const notCoach = makeService({ results: { profiles: { data: { full_name: 'Member' } }, coaches: { data: null } } })
+    await expect(notCoach.service.uploadMyCoachProfilePhoto(new File(['x'], 'x.png', { type: 'image/png' }))).rejects.toThrow('Only coaches can change a coach profile photo.')
+    await expect(notCoach.service.removeMyCoachProfilePhoto()).rejects.toThrow('Only coaches can change a coach profile photo.')
+  })
+
+  it('cleans up failed portrait updates and ignores stale external portrait URLs', async () => {
+    const results = {
+      profiles: { data: { full_name: 'Coach' } },
+      coaches: { data: { profile_image_url: 'https://external.test/coach.jpg' } },
+    }
+    const updateFailure = makeService({ results, rpcResults: { update_my_coach_profile_photo: { data: null, error: new Error('photo update failed') } } })
+    await expect(updateFailure.service.uploadMyCoachProfilePhoto(new File(['x'], 'x.png', { type: 'image/png' }))).rejects.toThrow('photo update failed')
+    await expect(updateFailure.service.removeMyCoachProfilePhoto()).rejects.toThrow('photo update failed')
+    const authFailure = makeService({ auth: { getUser: jest.fn().mockResolvedValue({ data: { user: null }, error: new Error('auth failed') }) } })
+    await expect(authFailure.service.removeMyCoachProfilePhoto()).rejects.toThrow('auth failed')
+    const settingsFailure = makeService({ rpcResults: { update_my_account_settings: { data: null, error: new Error('settings failed') } } })
+    await expect(settingsFailure.service.updateMyAccountSettings({ full_name: 'A', phone: null, booking_notifications_enabled: false, email_list_enabled: false })).rejects.toThrow('settings failed')
+  })
+
+  it('subscribes and removes realtime availability channels', () => {
+    const channel = { on: jest.fn().mockReturnThis(), subscribe: jest.fn().mockReturnThis() }
+    const client = makeService().client as unknown as Record<string, jest.Mock>
+    client.channel = jest.fn().mockReturnValue(channel)
+    client.removeChannel = jest.fn().mockResolvedValue(undefined)
+    const service = new SupabaseService(client as unknown as SupabaseClient)
+    const callback = jest.fn()
+    const stop = service.onSessionAvailabilityChange(callback)
+    expect(channel.on).toHaveBeenCalledWith('postgres_changes', expect.objectContaining({ table: 'sessions', event: 'UPDATE' }), callback)
+    stop()
+    expect(client.removeChannel).toHaveBeenCalledWith(channel)
+  })
+
+  it('uploads and removes service photos with limits, missing-path checks, and storage errors', async () => {
+    const row = { service_image_paths: ['service-1/old.png'] }
+    const happy = makeService({ singles: { service_image_paths: { data: row, error: null } } })
+    const photo = new File(['image'], 'image.png', { type: 'image/png' })
+    await happy.service.uploadManagedServiceImages('service-1', [photo])
+    expect(happy.storageBucket.upload).toHaveBeenCalledWith(expect.stringMatching(/^service-1\//), photo, { contentType: 'image/png', upsert: false })
+    await happy.service.deleteManagedServiceImage('service-1', 'service-1/old.png')
+    expect(happy.storageBucket.remove).toHaveBeenCalledWith(['service-1/old.png'])
+
+    const atLimit = makeService({ singles: { service_image_paths: { data: { service_image_paths: Array(8).fill('old') }, error: null } } })
+    await expect(atLimit.service.uploadManagedServiceImages('service-1', [photo])).rejects.toThrow('up to 8 photos')
+    const missing = makeService({ singles: { service_image_paths: { data: row, error: null } } })
+    await expect(missing.service.deleteManagedServiceImage('service-1', 'other/photo.png')).rejects.toThrow('not attached to this service')
+    const readFailure = makeService({ singles: { service_image_paths: { data: null, error: new Error('image list unavailable') } } })
+    await expect(readFailure.service.deleteManagedServiceImage('service-1', 'x')).rejects.toThrow('image list unavailable')
+
+    const uploadFailure = makeService({ singles: { service_image_paths: { data: row, error: null } }, storageUploadError: new Error('storage offline') })
+    await expect(uploadFailure.service.uploadManagedServiceImages('service-1', [photo])).rejects.toThrow('storage offline')
+    const removeFailure = makeService({ singles: { service_image_paths: { data: row, error: null } }, storageRemoveError: new Error('storage remove offline') })
+    await expect(removeFailure.service.deleteManagedServiceImage('service-1', 'service-1/old.png')).rejects.toThrow('storage remove offline')
   })
 })

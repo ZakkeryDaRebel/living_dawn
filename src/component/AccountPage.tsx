@@ -10,16 +10,10 @@ function currentTimeMillis(): number {
   return Date.now()
 }
 
-function isCancellable(booking: Booking, now: number): boolean {
+function isUpcomingBooking(booking: Booking, now: number): boolean {
   return (booking.status === 'confirmed'
     || (booking.status === 'pending_payment' && (!booking.hold_expires_at || new Date(booking.hold_expires_at).getTime() > now)))
     && Boolean(booking.session && new Date(booking.session.starts_at).getTime() > now)
-}
-
-function isUpcomingBooking(booking: Booking, now: number): boolean {
-  const active = booking.status === 'confirmed'
-    || (booking.status === 'pending_payment' && (!booking.hold_expires_at || new Date(booking.hold_expires_at).getTime() > now))
-  return active && Boolean(booking.session && new Date(booking.session.starts_at).getTime() > now)
 }
 
 function BookingRows({ bookings, cancellingBookingId, disabled, now, onCancel }: {
@@ -31,7 +25,7 @@ function BookingRows({ bookings, cancellingBookingId, disabled, now, onCancel }:
 }) {
   return <div className="booking-list">{bookings.map((booking) => <article className="booking-row" key={booking.id}>
     <div><p className="service-type">{booking.status.replaceAll('_', ' ')}</p><h3>{booking.session?.service?.name ?? 'Session'}</h3><p>{booking.session ? new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(booking.session.starts_at)) : 'Time to be confirmed'}</p>
-      {isCancellable(booking, now) && <button className="text-button danger-link" type="button" disabled={cancellingBookingId === booking.id || disabled} onClick={() => onCancel(booking.id)}>{cancellingBookingId === booking.id ? 'Cancelling…' : 'Cancel booking'}</button>}
+      {isUpcomingBooking(booking, now) && <button className="text-button danger-link" type="button" disabled={cancellingBookingId === booking.id || disabled} onClick={() => onCancel(booking.id)}>{cancellingBookingId === booking.id ? 'Cancelling…' : 'Cancel booking'}</button>}
     </div>
     <strong>{new Intl.NumberFormat('en-US', { style: 'currency', currency: booking.currency }).format(booking.total_cents / 100)}</strong>
   </article>)}</div>

@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
+  await page.route('https://images.example.test/**', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="2" height="2" fill="#7895B2"/></svg>' })
+  })
   await page.route('**/rest/v1/**', async (route) => {
     const url = new URL(route.request().url())
     if (url.pathname.endsWith('/services')) {
@@ -16,6 +19,17 @@ test.beforeEach(async ({ page }) => {
         id: 'e2e-session', service_id: 'e2e-yoga', starts_at: start.toISOString(), ends_at: end.toISOString(),
         location: 'The Sunroom', capacity: 10, status: 'open',
       }] })
+    } else if (url.pathname.endsWith('/public_coaches')) {
+      await route.fulfill({ json: [{
+        profile_id: 'coach-1', full_name: 'Jordan Reyes', bio: 'Welcoming movement for every season.',
+        credentials: 'RYT-500', specialties: ['mobility', 'mindful movement'],
+        profile_image_url: 'https://images.example.test/jordan.jpg',
+      }] })
+    } else if (url.pathname.endsWith('/podcast_episodes')) {
+      await route.fulfill({ json: [{
+        id: 'episode-1', title: 'A slower morning', description: 'Simple ways to begin gently.',
+        audio_url: 'https://audio.example.test/slower-morning.mp3', published_at: '2030-01-01T00:00:00Z', duration_seconds: 900,
+      }] })
     } else {
       await route.fulfill({ json: [] })
     }
@@ -27,8 +41,9 @@ test('anonymous visitor can browse the public calendar and cannot see Coach Stud
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Find a time that feels right.' })).toBeVisible()
   await expect(page.locator('.month-calendar')).toHaveCount(2)
-  await expect(page.getByText('Slow Flow Yoga')).toBeVisible()
+  await expect(page.locator('.calendar-session-details strong', { hasText: 'Slow Flow Yoga' })).toBeVisible()
   await expect(page.getByText('The Sunroom')).toBeVisible()
+  await expect(page.getByText(/0 of 10 spots booked · 10 available/)).toBeVisible()
   await expect(page.getByRole('link', { name: 'Coach Studio' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'My account' })).toBeVisible()
 })
@@ -61,6 +76,25 @@ for (const { hash, heading } of publicPages) {
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
   })
 }
+
+test('anonymous visitor sees accurate service, coach, and podcast details', async ({ page }) => {
+  await page.goto('/#offerings')
+  const serviceCard = page.locator('.service-offering-card').filter({ hasText: 'Slow Flow Yoga' })
+  await expect(serviceCard).toContainText('A gentle class for a grounded start.')
+  await expect(serviceCard).toContainText('60 minutes')
+  await expect(serviceCard).toContainText('$18.00 / person')
+
+  await page.goto('/#about')
+  const coachCard = page.locator('.coach-profile-card').filter({ hasText: 'Jordan Reyes' })
+  await expect(coachCard).toContainText('Welcoming movement for every season.')
+  await expect(coachCard).toContainText('RYT-500')
+  await expect(coachCard.getByRole('img')).toHaveAttribute('src', 'https://images.example.test/jordan.jpg')
+
+  await page.goto('/#podcasts')
+  const podcastCard = page.locator('.information-card').filter({ hasText: 'A slower morning' })
+  await expect(podcastCard).toContainText('Simple ways to begin gently.')
+  await expect(podcastCard.getByRole('link', { name: /15 min · Listen/ })).toHaveAttribute('href', 'https://audio.example.test/slower-morning.mp3')
+})
 
 test('anonymous account page exposes registration and sign-in options', async ({ page }) => {
   await page.goto('/#account')
