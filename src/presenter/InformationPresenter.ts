@@ -25,27 +25,30 @@ export interface InformationPageView extends View {
 
 const pages: Record<string, InformationPageData> = {
   blog: {
-    eyebrow: 'Notes for your everyday', title: 'The Living Dawn journal',
-    intro: 'Thoughtful reads on movement, nourishment, rest, and making small changes that last.',
+    eyebrow: 'Ideas for the life you’re living', title: 'The Living Dawn journal',
+    intro: 'Notes on health, behavior, and small experiments. Wellness is personal, not universal, so take what resonates and make it your own.',
     items: [], coaches: [], services: [], blogPosts: [],
   },
   podcasts: {
-    eyebrow: 'Listen in', title: 'The Living Dawn podcast',
-    intro: 'Conversations and short reflections for a more grounded, connected approach to health.',
+    eyebrow: 'Listen, reflect, experiment', title: 'The Living Dawn podcast',
+    intro: 'Conversations about health, behavior, and finding more joy in everyday life. Each story offers ideas to consider in a way that fits you.',
     items: [], coaches: [], services: [], blogPosts: [],
   },
   offerings: {
-    eyebrow: 'Find your next step', title: 'Ways to work together',
-    intro: 'Every offering is designed to meet you where you are, with practical support and room to grow at your own pace.',
+    eyebrow: 'Support that meets you where you are', title: 'Ways to work together',
+    intro: 'Wellness is personal, not universal. Explore coach-led movement classes and one-on-one health coaching, then choose a small, practical experiment that fits your goals and everyday life.',
     items: [], blogPosts: [],
     coaches: [], services: [],
   },
   about: {
-    eyebrow: 'A little about us', title: 'Wellness with room for real life',
-    intro: 'Living Dawn is a health coaching and movement practice rooted in curiosity, compassion, and the belief that small changes can open up new possibilities.',
+    eyebrow: 'Our name, our approach', title: 'Wellness is personal, not universal.',
+    intro: 'Living Dawn is a health coaching and movement practice helping people find more joy through better health, behavior change, and personalized experimentation. We begin with what you have already lived and learned, then make room for new possibilities.',
     items: [
-      { title: 'Our approach', description: 'We focus on your strengths and priorities. Together, we find practical next steps that fit the life you have.' },
-      { title: 'Our promise', description: 'You deserve support that feels collaborative, inclusive, and grounded in your own definition of health.' },
+      { title: 'A new dawn, carrying what you’ve learned', description: 'The name Living Dawn evokes a new dawn in your life. A fresh start can come at any age; each next chapter brings new possibilities, and you carry forward the experience you have already gained.' },
+      { title: 'Wellness is personal, not universal', description: 'No single plan fits everyone. We work with your needs, strengths, circumstances, and your own definition of a joyful life.' },
+      { title: 'Small changes can lead somewhere big', description: 'We help people build overall wellness through teaching, conversation, and small changes. A manageable step today can support the larger changes you want and the life you dream of living.' },
+      { title: 'A guide for your own experiments', description: 'Our coaches draw on their experience, training, and research to offer support, accountability, ideas, knowledge, and a fresh perspective. Together, we create an action plan and explore behaviors that may be holding you back, then experiment and adjust in ways that feel useful to you.' },
+      { title: 'Ways to learn and grow', description: 'Current services include coach-led exercise and movement classes and one-on-one coaching that explores your needs more deeply. The podcast and journal offer more ways to learn. Our longer-term vision includes educational videos, a book, workshops, worksheets, and one day a studio with support for many aspects of wellness.' },
     ],
     coaches: [], services: [], blogPosts: [],
   },

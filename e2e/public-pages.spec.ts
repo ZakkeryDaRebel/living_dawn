@@ -93,7 +93,7 @@ test('one-on-one services stay off the group calendar and show coach availabilit
 
 const publicPages = [
   { hash: '#offerings', heading: 'Ways to work together' },
-  { hash: '#about', heading: 'Wellness with room for real life' },
+  { hash: '#about', heading: 'Wellness is personal, not universal.' },
   { hash: '#blog', heading: 'The Living Dawn journal' },
   { hash: '#podcasts', heading: 'The Living Dawn podcast' },
   { hash: '#account', heading: 'My account' },

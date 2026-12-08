@@ -15,7 +15,8 @@ describe('public information pages for an anonymous visitor', () => {
     render(<BlogPage presenterFactory={(view, pageKey) => new InformationPresenter(view, pageKey, { create: () => instance(backend) })} />)
 
     expect(await screen.findByRole('heading', { name: 'The Living Dawn journal' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'New writing is on its way.' })).toBeInTheDocument()
+    expect(screen.getByText(/Wellness is personal, not universal/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'New reflections are on their way.' })).toBeInTheDocument()
     verify(backend.getPublishedPodcasts()).never()
     verify(backend.getActiveCoaches()).never()
   })
@@ -53,6 +54,7 @@ describe('public information pages for an anonymous visitor', () => {
     render(<PodcastPage presenterFactory={(view, pageKey) => new InformationPresenter(view, pageKey, { create: () => instance(backend) })} />)
 
     expect(await screen.findByRole('heading', { name: 'The Living Dawn podcast' })).toBeInTheDocument()
+    expect(screen.getByText(/finding more joy in everyday life/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Rest for real life' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /10 min · Listen/ })).toHaveAttribute('href', 'https://example.test/rest.mp3')
   })
@@ -69,6 +71,7 @@ describe('public information pages for an anonymous visitor', () => {
     render(<WhatWeOfferPage presenterFactory={(view, pageKey) => new InformationPresenter(view, pageKey, { create: () => instance(backend) })} />)
 
     expect(await screen.findByRole('heading', { name: 'Ways to work together' })).toBeInTheDocument()
+    expect(screen.getByText(/small, practical experiment that fits your goals/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Slow Flow Yoga' })).toBeInTheDocument()
     expect(screen.getByText('An all-levels class for a grounded start.')).toBeInTheDocument()
     expect(screen.getByText('60 minutes')).toBeInTheDocument()
@@ -87,7 +90,11 @@ describe('public information pages for an anonymous visitor', () => {
     }])
     render(<AboutPage presenterFactory={(view, pageKey) => new InformationPresenter(view, pageKey, { create: () => instance(backend) })} />)
 
-    expect(await screen.findByRole('heading', { name: 'Wellness with room for real life' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Wellness is personal, not universal.' })).toBeInTheDocument()
+    expect(screen.getByText(/new dawn in your life/)).toBeInTheDocument()
+    expect(screen.getByText(/new possibilities, and you carry forward the experience/)).toBeInTheDocument()
+    expect(screen.getByText(/support, accountability, ideas, knowledge, and a fresh perspective/)).toBeInTheDocument()
+    expect(screen.getByText(/videos, a book, workshops, worksheets/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Public Coach' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Public Coach, health coach' })).toHaveAttribute('src', 'https://images.example.test/public-coach.jpg')
     expect(screen.getByText('Supports sustainable movement.')).toBeInTheDocument()

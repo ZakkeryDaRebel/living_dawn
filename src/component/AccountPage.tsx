@@ -127,7 +127,7 @@ export function AccountPage({ presenterFactory = defaultAccountPresenterFactory 
 
   return (
     <section className="inner-page account-page">
-      <div className="page-intro"><p className="eyebrow">Your own little corner</p><h1>My account</h1><p>Keep track of the time you’ve made for yourself.</p></div>
+      <div className="page-intro"><p className="eyebrow">Your own little corner</p><h1>My account</h1><p>Wellness is personal. Keep your bookings and account details together as you find the next steps that fit you.</p></div>
       {error && <p className="error-banner" role="alert">{error}</p>}
       {message && <p className="notice-banner" role="status">{message}</p>}
 

@@ -13,5 +13,6 @@
 | 12/4  | Set up development project with fake data, added delete account and cancel bookings, and more tests              | 2.5   |
 | 12/5  | Update color scheme, add logo, front end changes with calandar, offers, and photo carosuel with tests            | 4     |
 | 12/7  | Learn diff between migrations and edge functions, fix and add tests, admin dashboard, blog posting and embedding | 4     |
+| 12/8  | Code cleanup, adjust content to be more in line with the buisness concepts (start at 2pm)                        | ?     |
 
 ## Total: 22 hr 30 min / 30 hr

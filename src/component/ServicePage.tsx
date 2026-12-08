@@ -155,9 +155,9 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
   return <>
     <section className="hero-section">
       <div className="hero-copy">
-        <p className="eyebrow">A softer place to start</p>
-        <h1>Make space for<br /><em>your well-being.</em></h1>
-        <p className="hero-description">Personal health coaching and thoughtful movement for the life you’re living right now.</p>
+        <p className="eyebrow">Wellness is personal, not universal</p>
+        <h1>Make space for<br /><em>your next step.</em></h1>
+        <p className="hero-description">Explore movement and health coaching, then try a small change that fits the life you want to live.</p>
         <a className="button button-dark" href="#offerings">Explore our approach <span aria-hidden="true">↓</span></a>
       </div>
       <div className="hero-art" aria-label="Abstract sunrise over a calm landscape" role="img">
@@ -171,8 +171,8 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
 
     <section className="calendar-section" id="calendar">
       <div className="section-heading">
-        <div><p className="eyebrow">Come as you are</p><h2>Find a time that feels right.</h2></div>
-        <p>Browse group sessions or choose a one-on-one service to see when a coach is available.</p>
+        <div><p className="eyebrow">Start where you are</p><h2>Find a time that feels right.</h2></div>
+        <p>Join a movement class or choose one-on-one coaching. Each is a chance to explore a small change at a pace that fits you.</p>
       </div>
       <div className="calendar-filters" aria-label="Filter calendar">
         {!appointmentServiceId && <label>
@@ -256,6 +256,6 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
       </>}
     </section>
 
-    <section className="quote-band"><span className="quote-mark">“</span><blockquote>You don’t have to change everything to feel a little better.</blockquote><p>Start with one small thing that feels possible.</p></section>
+    <section className="quote-band"><span className="quote-mark">“</span><blockquote>A small change can open the door to the bigger changes you want.</blockquote><p>One personal experiment at a time.</p></section>
   </>
 }

@@ -156,8 +156,8 @@ describe('InformationPresenter', () => {
 
     verify(backend.getPublishedPodcasts()).once()
     verify(view.showPage(deepEqual({
-      eyebrow: 'Listen in', title: 'The Living Dawn podcast',
-      intro: 'Conversations and short reflections for a more grounded, connected approach to health.',
+      eyebrow: 'Listen, reflect, experiment', title: 'The Living Dawn podcast',
+      intro: 'Conversations about health, behavior, and finding more joy in everyday life. Each story offers ideas to consider in a way that fits you.',
       coaches: [], services: [], blogPosts: [],
       items: [
         { title: 'Rest and reset', description: 'Small steps toward rest.', href: 'https://example.test/rest.mp3', label: '21 min · Listen' },
@@ -193,8 +193,14 @@ describe('InformationPresenter', () => {
     verify(backend.getActiveCoaches()).once()
     verify(view.showPage(anything())).once()
     const [page] = capture(view.showPage).last()
-    expect(page.title).toBe('Wellness with room for real life')
-    expect(page.items.map(({ title }) => title)).toEqual(['Our approach', 'Our promise'])
+    expect(page.title).toBe('Wellness is personal, not universal.')
+    expect(page.items.map(({ title }) => title)).toEqual([
+      'A new dawn, carrying what you’ve learned',
+      'Wellness is personal, not universal',
+      'Small changes can lead somewhere big',
+      'A guide for your own experiments',
+      'Ways to learn and grow',
+    ])
     expect(page.coaches).toEqual([{
       id: 'coach-public',
       name: 'Public Coach',
@@ -224,7 +230,13 @@ describe('InformationPresenter', () => {
     when(emptyBackend.getActiveCoaches()).thenResolve([])
     await new InformationPresenter(instance(emptyView), 'about', { create: () => instance(emptyBackend) }).load()
     const [withoutCoaches] = capture(emptyView.showPage).last()
-    expect(withoutCoaches.items.map(({ title }) => title)).toEqual(['Our approach', 'Our promise'])
+    expect(withoutCoaches.items.map(({ title }) => title)).toEqual([
+      'A new dawn, carrying what you’ve learned',
+      'Wellness is personal, not universal',
+      'Small changes can lead somewhere big',
+      'A guide for your own experiments',
+      'Ways to learn and grow',
+    ])
     expect(withoutCoaches.coaches).toEqual([])
   })
 
@@ -239,8 +251,8 @@ describe('InformationPresenter', () => {
     const unknownView = mock<InformationPageView>()
     await new InformationPresenter(instance(unknownView), 'unexpected-page', { create: () => instance(backend) }).load()
     const [fallbackPage] = capture(unknownView.showPage).last()
-    expect(fallbackPage.title).toBe('Wellness with room for real life')
-    expect(fallbackPage.items).toHaveLength(2)
+    expect(fallbackPage.title).toBe('Wellness is personal, not universal.')
+    expect(fallbackPage.items).toHaveLength(5)
     expect(fallbackPage.coaches).toEqual([])
   })
 
