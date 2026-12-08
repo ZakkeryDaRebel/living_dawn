@@ -18,6 +18,7 @@ import type {
   WeeklyAvailability,
 } from '../model/types'
 import { emptyManagerDashboard, serviceCategories } from '../model/types'
+import { formatDateTime } from './formatters'
 
 type TabKey = 'services' | 'sessions' | 'bookings' | 'hours'
 const emptyService: ServiceFormInput = { name: '', description: '', type: 'group_class', category: 'other', price: '', duration: '60', published: false, active: true }
@@ -31,10 +32,6 @@ function toLocalInput(iso: string): string {
 function todayLocal(): string {
   const date = new Date()
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-
-function localTimeLabel(value: string): string {
-  return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 }
 
 export function ManagementPage({ presenterFactory = defaultManagementPresenterFactory }: { presenterFactory?: ManagementPresenterFactory } = {}) {
@@ -266,13 +263,13 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
             <label className="manager-booking-picker">Session<select aria-label="Choose session bookings" value={selectedBookingSessionId} onChange={(event) => setSelectedBookingSessionId(event.target.value)}>
               <option value="">Choose a session</option>
               {bookingSessions.map((session) => <option key={session.id} value={session.id}>
-                {session.serviceName} · {localTimeLabel(session.startsAt)} · {session.bookingCount} {session.bookingCount === 1 ? 'booking' : 'bookings'}
+                {session.serviceName} · {formatDateTime(session.startsAt)} · {session.bookingCount} {session.bookingCount === 1 ? 'booking' : 'bookings'}
               </option>)}
             </select></label>
             {selectedBookingSession ? <>
               <div className="manager-booking-session-heading">
                 <h3>{selectedBookingSession.serviceName}</h3>
-                <p>{localTimeLabel(selectedBookingSession.startsAt)} – {new Intl.DateTimeFormat('en-US', { timeStyle: 'short' }).format(new Date(selectedBookingSession.rows[0].ends_at))}</p>
+                <p>{formatDateTime(selectedBookingSession.startsAt)} – {new Intl.DateTimeFormat('en-US', { timeStyle: 'short' }).format(new Date(selectedBookingSession.rows[0].ends_at))}</p>
                 {selectedBookingSession.rows[0].location && <p>{selectedBookingSession.rows[0].location}</p>}
                 <p>{selectedBookingSession.bookingCount} confirmed {selectedBookingSession.bookingCount === 1 ? 'booking' : 'bookings'}</p>
               </div>
@@ -344,7 +341,7 @@ function ManagedSessionRow({ session, serviceName, busy, onSave }: {
   }
 
   return <form className="managed-session" onSubmit={save}>
-    <div className="managed-session-title"><strong>{serviceName}</strong><span>{localTimeLabel(session.starts_at)}</span></div>
+    <div className="managed-session-title"><strong>{serviceName}</strong><span>{formatDateTime(session.starts_at)}</span></div>
     <div className="form-two-columns"><label>Starts<input type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label><label>Ends<input type="datetime-local" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} /></label></div>
     <label>Location<input value={location} onChange={(event) => setLocation(event.target.value)} /></label>
     <div className="form-two-columns"><label>Capacity<input type="number" value={capacity} onChange={(event) => setCapacity(event.target.value)} /></label><label>Status<select value={status} onChange={(event) => setStatus(event.target.value as Session['status'])}><option value="open">Open</option><option value="cancelled">Cancelled</option><option value="completed">Completed</option></select></label></div>

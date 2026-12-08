@@ -3,6 +3,7 @@ import { defaultAccountPresenterFactory, type AccountPresenterFactory } from '..
 import type { AccountProfile, Booking } from '../model/types'
 import { useSupabaseConnection } from './userInfo/UserInfoHooks'
 import { deleteAccountPhrase } from '../../supabase/functions/_shared/deleteAccountConfirmation'
+import { formatCurrency } from './formatters'
 
 type AuthMode = 'sign-in' | 'sign-up' | 'magic-link' | 'forgot-password'
 
@@ -27,7 +28,7 @@ function BookingRows({ bookings, cancellingBookingId, disabled, now, onCancel }:
     <div><p className="service-type">{booking.status.replaceAll('_', ' ')}</p><h3>{booking.session?.service?.name ?? 'Session'}</h3><p>{booking.session ? new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(booking.session.starts_at)) : 'Time to be confirmed'}</p>
       {isUpcomingBooking(booking, now) && <button className="text-button danger-link" type="button" disabled={cancellingBookingId === booking.id || disabled} onClick={() => onCancel(booking.id)}>{cancellingBookingId === booking.id ? 'Cancelling…' : 'Cancel booking'}</button>}
     </div>
-    <strong>{new Intl.NumberFormat('en-US', { style: 'currency', currency: booking.currency }).format(booking.total_cents / 100)}</strong>
+    <strong>{formatCurrency(booking.total_cents, booking.currency)}</strong>
   </article>)}</div>
 }
 

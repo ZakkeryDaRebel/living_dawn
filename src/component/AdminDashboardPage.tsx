@@ -3,7 +3,7 @@ import { defaultAdminPresenterFactory, type AdminPresenterFactory } from '../pre
 import type { AdminBlogPost, AdminCoachProfile, AdminDashboardData, BlogPostInput, CoachServiceDisposition } from '../model/types'
 import { useUserInfo } from './userInfo/UserInfoHooks'
 import { BlogMarkdown } from './BlogMarkdown'
-import { formatCurrency } from './formatters'
+import { formatCurrency, formatDateTime } from './formatters'
 
 const emptyData: AdminDashboardData = {
   metrics: { registered_customers: 0, registrations_7d: 0, deletions_7d: 0, registrations_month: 0, deletions_month: 0 },
@@ -14,10 +14,6 @@ const emptyData: AdminDashboardData = {
 
 function dateLabel(value: string): string {
   return new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(new Date(`${value.slice(0, 7)}-01T12:00:00`))
-}
-
-function timestampLabel(value: string): string {
-  return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 }
 
 function slugify(value: string): string {
@@ -154,7 +150,7 @@ export function AdminDashboardPage({ presenterFactory = defaultAdminPresenterFac
       <section className="admin-panel" aria-labelledby="admin-pending-payments">
         <div className="admin-section-heading"><div><p className="eyebrow">Awaiting payment</p><h2 id="admin-pending-payments">Pending payments</h2></div></div>
         {!data.pendingPayments.length ? <p className="admin-empty">There are no pending payments.</p> : <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Service</th><th>Session</th><th>Amount</th><th>Method</th><th>Status</th></tr></thead><tbody>
-          {data.pendingPayments.map((payment) => <tr key={payment.payment_id}><td>{payment.service_name}</td><td>{timestampLabel(payment.session_starts_at)}</td><td>{formatCurrency(payment.amount_cents, payment.currency)}</td><td>{payment.method.replaceAll('_', ' ')}</td><td><span className="admin-status">{payment.status}</span></td></tr>)}
+          {data.pendingPayments.map((payment) => <tr key={payment.payment_id}><td>{payment.service_name}</td><td>{formatDateTime(payment.session_starts_at)}</td><td>{formatCurrency(payment.amount_cents, payment.currency)}</td><td>{payment.method.replaceAll('_', ' ')}</td><td><span className="admin-status">{payment.status}</span></td></tr>)}
         </tbody></table></div>}
       </section>
 
