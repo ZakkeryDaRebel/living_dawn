@@ -6,6 +6,7 @@ import type { ServicePageView } from '../../src/presenter/ServicePresenter'
 import { InformationPresenter } from '../../src/presenter/InformationPresenter'
 import type { InformationPageView } from '../../src/presenter/InformationPresenter'
 import type { SupabaseService } from '../../src/model/SupabaseService'
+import type { AppointmentSlot } from '../../src/model/types'
 import { serviceFixture } from '../fixtures/serviceFixture'
 
 describe('ServicePresenter', () => {
@@ -58,6 +59,52 @@ describe('ServicePresenter', () => {
     verify(backend.getServices()).once()
     verify(view.showNotice('Your spot is reserved. Payment can be arranged with your coach.')).once()
     verify(view.showServices(deepEqual([serviceFixture]))).once()
+    verify(view.showBookingState(null)).once()
+  })
+
+  it('loads public appointment slots and reserves a selected one-on-one time', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<ServicePageView>()
+    const slot: AppointmentSlot = {
+      local_date: '2030-05-10', starts_at: '2030-05-10T16:00:00.000Z',
+      ends_at: '2030-05-10T17:00:00.000Z', time_zone: 'America/Denver',
+    }
+    when(backend.getPublicAppointmentAvailability('service-1', '2030-05-01', '2030-06-30')).thenResolve([slot])
+    when(backend.reserveAppointment('service-1', slot.local_date, slot.starts_at)).thenResolve()
+    when(backend.getServices()).thenResolve([serviceFixture])
+    const presenter = new ServicePresenter(instance(view), { create: () => instance(backend) })
+
+    await presenter.loadAppointmentAvailability('service-1', '2030-05-01', '2030-06-30', true)
+    await presenter.bookAppointment('service-1', slot)
+
+    verify(backend.getPublicAppointmentAvailability('service-1', '2030-05-01', '2030-06-30')).twice()
+    verify(backend.reserveAppointment('service-1', slot.local_date, slot.starts_at)).once()
+    verify(view.showAppointmentSlots(deepEqual([slot]))).twice()
+    verify(view.showAppointmentLoading(true)).once()
+    verify(view.showAppointmentLoading(false)).once()
+    verify(view.showNotice('Your appointment is reserved. Payment and location can be arranged with your coach.')).once()
+    verify(view.showServices(deepEqual([serviceFixture]))).once()
+    verify(view.showBookingState('appointment:service-1:2030-05-10T16:00:00.000Z')).once()
+    verify(view.showBookingState(null)).once()
+  })
+
+  it('reports stale appointment slots and availability loading errors', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<ServicePageView>()
+    const slot: AppointmentSlot = {
+      local_date: '2030-05-10', starts_at: '2030-05-10T16:00:00.000Z',
+      ends_at: '2030-05-10T17:00:00.000Z', time_zone: 'America/Denver',
+    }
+    when(backend.getPublicAppointmentAvailability('service-1', '2030-05-01', '2030-06-30')).thenReject(new Error('Choose another time.'))
+    when(backend.reserveAppointment('service-1', slot.local_date, slot.starts_at)).thenReject(new Error('That appointment time is no longer available.'))
+    const presenter = new ServicePresenter(instance(view), { create: () => instance(backend) })
+
+    await presenter.loadAppointmentAvailability('service-1', '2030-05-01', '2030-06-30', true)
+    await presenter.bookAppointment('service-1', slot)
+
+    verify(view.showError('Choose another time.')).once()
+    verify(view.showError('That appointment time is no longer available.')).once()
+    verify(view.showAppointmentLoading(false)).once()
     verify(view.showBookingState(null)).once()
   })
 

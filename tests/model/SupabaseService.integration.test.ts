@@ -98,6 +98,38 @@ describe('SupabaseService integration', () => {
     expect(requests).toEqual([])
   })
 
+  it('loads appointment slots through the public RPC with bounded local dates', async () => {
+    const requests: Request[] = []
+    const slot = {
+      local_date: '2030-05-10', starts_at: '2030-05-10T16:00:00Z',
+      ends_at: '2030-05-10T17:00:00Z', time_zone: 'America/Denver',
+    }
+    const service = serviceWithFetch(async (input, init) => {
+      requests.push(input instanceof Request ? input : new Request(input, init))
+      return new Response(JSON.stringify([slot]), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+
+    await expect(service.getPublicAppointmentAvailability('service-1', '2030-05-01', '2030-06-30')).resolves.toEqual([slot])
+
+    expect(requests).toHaveLength(1)
+    expect(new URL(requests[0].url).pathname).toBe('/rest/v1/rpc/get_public_appointment_availability')
+    expect(await requests[0].clone().json()).toEqual({
+      requested_service_id: 'service-1', requested_start_date: '2030-05-01', requested_end_date: '2030-06-30',
+    })
+  })
+
+  it('rejects anonymous appointment bookings before calling the reservation RPC', async () => {
+    const requests: string[] = []
+    const service = serviceWithFetch(async (input) => {
+      requests.push(String(input))
+      return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+
+    await expect(service.reserveAppointment('service-1', '2030-05-10', '2030-05-10T16:00:00Z'))
+      .rejects.toThrow('Sign in or create an account before booking an appointment.')
+    expect(requests).toEqual([])
+  })
+
   it('loads the public podcast and coach catalogs', async () => {
     const requests: URL[] = []
     const service = serviceWithFetch(async (input) => {

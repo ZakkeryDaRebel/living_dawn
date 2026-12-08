@@ -2,10 +2,10 @@ import { supabaseServiceFactory } from '../model/SupabaseService'
 import type { ServiceFactory } from '../model/ServiceFactory'
 import type { ServicePort } from '../model/Service'
 import type { SupabaseService } from '../model/SupabaseService'
-import type { ServiceListing } from '../model/types'
+import type { AppointmentSlot, ServiceListing } from '../model/types'
 import { Presenter, type View } from './Presenter'
 
-export type ServiceBackend = ServicePort<SupabaseService, 'getServices' | 'reserveSession'> &
+export type ServiceBackend = ServicePort<SupabaseService, 'getServices' | 'reserveSession' | 'getPublicAppointmentAvailability' | 'reserveAppointment'> &
   Partial<Pick<SupabaseService, 'onSessionAvailabilityChange'>>
 
 export interface ServicePageView extends View {
@@ -13,9 +13,14 @@ export interface ServicePageView extends View {
   showServices(services: ServiceListing[]): void
   showNotice(message: string): void
   showBookingState(sessionId: string | null): void
+  showAppointmentSlots(slots: AppointmentSlot[]): void
+  showAppointmentLoading(loading: boolean): void
 }
 
 export class ServicePresenter extends Presenter<ServicePageView, ServiceBackend> {
+  private activeAppointmentRequest: { serviceId: string; fromDate: string; throughDate: string } | null = null
+  private appointmentRequestId = 0
+
   constructor(view: ServicePageView, serviceFactory: ServiceFactory<ServiceBackend> = supabaseServiceFactory) {
     super(view, serviceFactory)
   }
@@ -30,8 +35,15 @@ export class ServicePresenter extends Presenter<ServicePageView, ServiceBackend>
   }
 
   initialize(): () => void {
-    const unsubscribe = this.service.onSessionAvailabilityChange?.(() => { void this.load(false) })
-    const refreshTimer = setInterval(() => { void this.load(false) }, 30_000)
+    const refresh = () => {
+      void this.load(false)
+      if (this.activeAppointmentRequest) {
+        const { serviceId, fromDate, throughDate } = this.activeAppointmentRequest
+        void this.loadAppointmentAvailability(serviceId, fromDate, throughDate)
+      }
+    }
+    const unsubscribe = this.service.onSessionAvailabilityChange?.(refresh)
+    const refreshTimer = setInterval(refresh, 30_000)
     void this.load()
     return () => {
       unsubscribe?.()
@@ -46,6 +58,34 @@ export class ServicePresenter extends Presenter<ServicePageView, ServiceBackend>
       this.view.showNotice('Your spot is reserved. Payment can be arranged with your coach.')
       await this.load()
     }, () => this.view.showBookingState(null), 'your session reservation')
+  }
+
+  async loadAppointmentAvailability(serviceId: string, fromDate: string, throughDate: string, showLoading = false): Promise<void> {
+    const requestId = ++this.appointmentRequestId
+    this.activeAppointmentRequest = { serviceId, fromDate, throughDate }
+    if (showLoading) this.view.showAppointmentLoading(true)
+    await this.doFailureReportingOperation(
+      async () => {
+        const slots = await this.service.getPublicAppointmentAvailability(serviceId, fromDate, throughDate)
+        if (requestId === this.appointmentRequestId) this.view.showAppointmentSlots(slots)
+      },
+      () => { if (showLoading && requestId === this.appointmentRequestId) this.view.showAppointmentLoading(false) },
+      'one-on-one appointment availability',
+    )
+  }
+
+  async bookAppointment(serviceId: string, slot: AppointmentSlot): Promise<void> {
+    const request = this.activeAppointmentRequest
+    const bookingKey = `appointment:${serviceId}:${slot.starts_at}`
+    this.view.showBookingState(bookingKey)
+    await this.doFailureReportingOperation(async () => {
+      await this.service.reserveAppointment(serviceId, slot.local_date, slot.starts_at)
+      this.view.showNotice('Your appointment is reserved. Payment and location can be arranged with your coach.')
+      if (request?.serviceId === serviceId) {
+        await this.loadAppointmentAvailability(serviceId, request.fromDate, request.throughDate)
+      }
+      await this.load(false)
+    }, () => this.view.showBookingState(null), 'your appointment reservation')
   }
 }
 

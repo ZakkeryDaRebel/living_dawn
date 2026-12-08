@@ -105,6 +105,12 @@ To enable blog publishing and paragraph embeddings in each Supabase project:
 
 Apply the migration and deploy the function to development first, then repeat for production. The embedding function requires a working OpenAI API key and API access; without it, the post still saves, but its embeddings need to be retried after configuration.
 
+## One-on-one appointment scheduling
+
+Published group-class sessions appear on the public calendar. Published appointment services appear in the calendar’s one-on-one panel; selecting one loads coach-local start times that fit the service duration, weekly availability, time-off overrides, and existing open sessions. Booking an appointment creates a capacity-one session and booking together through a database function.
+
+Apply `20261216000000_public_appointment_availability.sql` to both the development and production Supabase projects before deploying the updated frontend. The migration exposes only bookable time slots publicly and validates the selected time again when the customer books.
+
 ## Daily Goals
 
 Since I am presenting on December 9th (If I am not mistaken), that means I have 21 days from the time I am writting this README.md file on November 18th. This means that I want to put in about 2 hours each day so that I can avoid working during Thanksgiving break and finish in time. Of course, I probably won't have a lot of time on certain days due to long school and work days, but if I can ensure that I put in 12-15 hours in each week (from this week till the end of Thanksgiving, and a week and a half left), then I should be able to make it in time.

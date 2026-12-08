@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { defaultServicePresenterFactory, type ServicePresenterFactory } from '../presenter/ServicePresenter'
-import type { ServiceListing, Session } from '../model/types'
+import type { AppointmentSlot, ServiceListing, Session } from '../model/types'
 import { useSupabaseConnection } from './userInfo/UserInfoHooks'
+import { formatCurrency } from './formatters'
 
 type SessionListing = { service: ServiceListing; session: Session }
 
@@ -13,18 +14,20 @@ function monthKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
 }
 
-function formatTime(value: string): string {
-  return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(value))
+function formatTime(value: string, timeZone?: string): string {
+  return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', ...(timeZone ? { timeZone } : {}) }).format(new Date(value))
 }
 
 function MonthCalendar({
   month,
-  sessionsByDate,
+  itemsByDate,
+  itemLabel,
   selectedDate,
   onSelect,
 }: {
   month: Date
-  sessionsByDate: Map<string, SessionListing[]>
+  itemsByDate: Map<string, number>
+  itemLabel: 'session' | 'appointment time'
   selectedDate: string
   onSelect: (date: string) => void
 }) {
@@ -44,14 +47,14 @@ function MonthCalendar({
       {cells.map((date, index) => {
         if (!date) return <span className="calendar-day empty" key={`empty-${index}`} />
         const key = dateKey(date)
-        const sessions = sessionsByDate.get(key) ?? []
-        const available = sessions.length > 0
+        const itemCount = itemsByDate.get(key) ?? 0
+        const available = itemCount > 0
         return <button
           className={`calendar-day${available ? ' available' : ''}${key === selectedDate ? ' selected' : ''}`}
           key={key}
           type="button"
           disabled={!available}
-          aria-label={`${new Intl.DateTimeFormat('en-US', { dateStyle: 'full' }).format(date)}${available ? `, ${sessions.length} session${sessions.length === 1 ? '' : 's'}` : ', no sessions'}`}
+          aria-label={`${new Intl.DateTimeFormat('en-US', { dateStyle: 'full' }).format(date)}${available ? `, ${itemCount} ${itemLabel}${itemCount === 1 ? '' : 's'}` : `, no ${itemLabel}s`}`}
           aria-pressed={key === selectedDate}
           onClick={() => onSelect(key)}
         >
@@ -59,7 +62,7 @@ function MonthCalendar({
         </button>
       })}
     </div>
-    <p className="calendar-key"><i aria-hidden="true" /> Dates with sessions</p>
+    <p className="calendar-key"><i aria-hidden="true" /> Dates with {itemLabel}s</p>
   </section>
 }
 
@@ -73,12 +76,17 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
   const [chosenDate, setChosenDate] = useState('')
   const [serviceFilter, setServiceFilter] = useState('all')
   const [coachFilter, setCoachFilter] = useState('all')
+  const [appointmentServiceId, setAppointmentServiceId] = useState('')
+  const [appointmentSlots, setAppointmentSlots] = useState<AppointmentSlot[]>([])
+  const [appointmentLoading, setAppointmentLoading] = useState(false)
   const presenter = useMemo(() => presenterFactory({
     showLoading: setLoading,
     showServices: setServices,
     showError: setError,
     showNotice: setNotice,
     showBookingState: setBookingSession,
+    showAppointmentSlots: setAppointmentSlots,
+    showAppointmentLoading: setAppointmentLoading,
   }), [presenterFactory])
 
   useEffect(() => presenter.initialize(), [presenter])
@@ -88,15 +96,20 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
     return [new Date(today.getFullYear(), today.getMonth(), 1), new Date(today.getFullYear(), today.getMonth() + 1, 1)]
   }, [])
   const visibleMonthKeys = useMemo(() => new Set(months.map(monthKey)), [months])
+  const calendarFromDate = `${months[0].getFullYear()}-${String(months[0].getMonth() + 1).padStart(2, '0')}-01`
+  const calendarThroughDate = dateKey(new Date(months[1].getFullYear(), months[1].getMonth() + 1, 0))
+  const appointmentServices = services.filter((service) => service.service_type === 'appointment')
+  const appointmentService = appointmentServices.find((service) => service.id === appointmentServiceId) ?? null
+  const groupServices = services.filter((service) => service.service_type === 'group_class')
   const coaches = useMemo(() => {
     const uniqueCoaches = new Map<string, string>()
-    services.forEach((service) => uniqueCoaches.set(service.coach_id, service.coach_name || 'Coach'))
+    groupServices.forEach((service) => uniqueCoaches.set(service.coach_id, service.coach_name || 'Coach'))
     return [...uniqueCoaches.entries()].sort((a, b) => a[1].localeCompare(b[1]))
-  }, [services])
-  const filteredServices = useMemo(() => services.filter((service) =>
+  }, [groupServices])
+  const filteredServices = useMemo(() => groupServices.filter((service) =>
     (serviceFilter === 'all' || service.id === serviceFilter)
     && (coachFilter === 'all' || service.coach_id === coachFilter),
-  ), [services, serviceFilter, coachFilter])
+  ), [groupServices, serviceFilter, coachFilter])
   const sessionsByDate = useMemo(() => {
     const grouped = new Map<string, SessionListing[]>()
     filteredServices.forEach((service) => service.sessions.forEach((session) => {
@@ -108,13 +121,35 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
     for (const listings of grouped.values()) listings.sort((a, b) => a.session.starts_at.localeCompare(b.session.starts_at))
     return grouped
   }, [filteredServices, visibleMonthKeys])
-  const availableDates = useMemo(() => [...sessionsByDate.keys()].sort(), [sessionsByDate])
-  const selectedDate = chosenDate && sessionsByDate.has(chosenDate) ? chosenDate : availableDates[0] ?? ''
+  const appointmentSlotsByDate = useMemo(() => {
+    const grouped = new Map<string, AppointmentSlot[]>()
+    appointmentSlots.forEach((slot) => grouped.set(slot.local_date, [...(grouped.get(slot.local_date) ?? []), slot]))
+    for (const slots of grouped.values()) slots.sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+    return grouped
+  }, [appointmentSlots])
+  const currentItemsByDate = appointmentServiceId
+    ? new Map([...appointmentSlotsByDate].map(([date, slots]) => [date, slots.length]))
+    : new Map([...sessionsByDate].map(([date, sessions]) => [date, sessions.length]))
+  const currentAvailableDates = [...currentItemsByDate.keys()].sort()
+  const selectedDate = chosenDate && currentItemsByDate.has(chosenDate) ? chosenDate : currentAvailableDates[0] ?? ''
 
   const selectedSessions = sessionsByDate.get(selectedDate) ?? []
+  const selectedAppointmentSlots = appointmentSlotsByDate.get(selectedDate) ?? []
   const selectedDateLabel = selectedDate
     ? new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${selectedDate}T12:00:00`))
     : ''
+
+  const chooseAppointmentService = (serviceId: string) => {
+    setChosenDate('')
+    setAppointmentSlots([])
+    setAppointmentServiceId(serviceId)
+    setServiceFilter('all')
+    setCoachFilter('all')
+    if (serviceId) {
+      setAppointmentLoading(true)
+      void presenter.loadAppointmentAvailability(serviceId, calendarFromDate, calendarThroughDate, true)
+    }
+  }
 
   return <>
     <section className="hero-section">
@@ -136,14 +171,14 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
     <section className="calendar-section" id="calendar">
       <div className="section-heading">
         <div><p className="eyebrow">Come as you are</p><h2>Find a time that feels right.</h2></div>
-        <p>Choose a date to see the sessions available this month and next month.</p>
+        <p>Browse group sessions or choose a one-on-one service to see when a coach is available.</p>
       </div>
-      <div className="calendar-filters" aria-label="Filter calendar">
+      {!appointmentServiceId && <div className="calendar-filters" aria-label="Filter calendar">
         <label>
           <span>Service</span>
           <select aria-label="Filter by service" value={serviceFilter} onChange={(event) => setServiceFilter(event.target.value)}>
             <option value="all">All services</option>
-            {services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
+            {groupServices.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
           </select>
         </label>
         <label>
@@ -154,18 +189,33 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
           </select>
         </label>
         {(serviceFilter !== 'all' || coachFilter !== 'all') && <button className="clear-calendar-filters" type="button" onClick={() => { setServiceFilter('all'); setCoachFilter('all') }}>Clear filters</button>}
-      </div>
+      </div>}
       <p className="payment-note">Reservations are saved to your account. Payment is arranged with the coach for this MVP.</p>
       {!isSupabaseConfigured && <p className="demo-banner">Preview schedule · Connect Supabase to show your live services and sessions.</p>}
       {notice && <p className="notice-banner" role="status">{notice} <a href="#account">View my account →</a></p>}
       {error && <p className="error-banner" role="alert">{error} {error.includes('Sign in') && <a href="#account">Go to my account →</a>}</p>}
       {loading ? <div className="loading-state">Gathering the next opportunities…</div> : <>
-        <div className="month-calendar-grid">
-          {months.map((month) => <MonthCalendar key={monthKey(month)} month={month} sessionsByDate={sessionsByDate} selectedDate={selectedDate} onSelect={setChosenDate} />)}
-        </div>
-        <section className="selected-date-sessions" aria-live="polite">
-          <div className="selected-date-heading"><p className="eyebrow">Upcoming sessions</p><h3>{selectedDateLabel || 'No dates available yet'}</h3></div>
-          {!selectedSessions.length ? <div className="empty-state compact"><h3>{availableDates.length ? 'Choose a highlighted date.' : serviceFilter !== 'all' || coachFilter !== 'all' ? 'No sessions match these filters.' : 'Nothing on the calendar just yet.'}</h3><p>{availableDates.length ? 'Select a date with a dot to see its sessions.' : serviceFilter !== 'all' || coachFilter !== 'all' ? 'Try changing or clearing your service and coach filters.' : 'Check back soon for upcoming classes and one-on-one sessions.'}</p></div> : <div className="calendar-session-list">
+        <div className="calendar-booking-layout">
+          <div className="calendar-primary-column">
+            <div className="month-calendar-grid">
+              {months.map((month) => <MonthCalendar key={monthKey(month)} month={month} itemsByDate={currentItemsByDate} itemLabel={appointmentServiceId ? 'appointment time' : 'session'} selectedDate={selectedDate} onSelect={setChosenDate} />)}
+            </div>
+            <section className="selected-date-sessions" aria-live="polite">
+              <div className="selected-date-heading"><p className="eyebrow">{appointmentService ? 'One-on-one availability' : 'Upcoming group sessions'}</p><h3>{selectedDateLabel || 'No dates available yet'}</h3></div>
+              {appointmentService ? <>
+                <p className="appointment-availability-note">Each time below fits the full {appointmentService.duration_minutes}-minute service between the coach’s work hours and scheduled sessions.</p>
+                {appointmentLoading ? <p className="loading-state">Checking {appointmentService.coach_name || 'the coach'}’s availability…</p> : !selectedAppointmentSlots.length ? <div className="empty-state compact"><h3>{currentAvailableDates.length ? 'Choose a highlighted date.' : 'No appointment times are available yet.'}</h3><p>{currentAvailableDates.length ? 'Select a highlighted date to see bookable start times.' : 'Try another service or check back later.'}</p></div> : <div className="appointment-slot-grid">
+                  {selectedAppointmentSlots.map((slot) => {
+                    const bookingKey = `appointment:${appointmentService.id}:${slot.starts_at}`
+                    const isBooking = bookingSession === bookingKey
+                    return <button className="appointment-slot" type="button" key={slot.starts_at} disabled={isBooking || Boolean(bookingSession)} onClick={() => void presenter.bookAppointment(appointmentService.id, slot)}>
+                      <strong>{formatTime(slot.starts_at, slot.time_zone)}</strong>
+                      <span>Ends {formatTime(slot.ends_at, slot.time_zone)}</span>
+                      <small>{isBooking ? 'Reserving…' : `${appointmentService.duration_minutes} minutes · ${formatCurrency(appointmentService.base_price_cents, appointmentService.currency)}`}</small>
+                    </button>
+                  })}
+                </div>}
+              </> : !selectedSessions.length ? <div className="empty-state compact"><h3>{currentAvailableDates.length ? 'Choose a highlighted date.' : groupServices.length && (serviceFilter !== 'all' || coachFilter !== 'all') ? 'No sessions match these filters.' : appointmentServices.length ? 'No group sessions are scheduled yet.' : 'Nothing on the calendar just yet.'}</h3><p>{currentAvailableDates.length ? 'Select a highlighted date to see its sessions.' : groupServices.length && (serviceFilter !== 'all' || coachFilter !== 'all') ? 'Try changing or clearing your service and coach filters.' : appointmentServices.length ? 'You can choose a one-on-one service from the panel beside the calendar.' : 'Check back soon for upcoming classes and one-on-one sessions.'}</p></div> : <div className="calendar-session-list">
             {selectedSessions.map(({ service, session }) => {
               const reservedSeats = session.reserved_seats ?? 0
               const availableSeats = Math.max(0, session.capacity - reservedSeats)
@@ -182,8 +232,21 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
                 </button>
               </article>
             })}
-          </div>}
-        </section>
+                </div>}
+            </section>
+          </div>
+          <aside className="one-on-one-sidebar" aria-label="One-on-one services">
+            <p className="eyebrow">Meet one-on-one</p>
+            <h3>Choose a service</h3>
+            <p>Pick a service to see start times that fit the coach’s availability.</p>
+            <button className={`appointment-service-option${!appointmentServiceId ? ' active' : ''}`} type="button" aria-pressed={!appointmentServiceId} onClick={() => chooseAppointmentService('')}>
+              <strong>Group sessions</strong><span>Browse scheduled classes on the calendar</span>
+            </button>
+            {!appointmentServices.length ? <p className="appointment-service-empty">No one-on-one services are currently published.</p> : appointmentServices.map((service) => <button className={`appointment-service-option${appointmentServiceId === service.id ? ' active' : ''}`} type="button" key={service.id} aria-pressed={appointmentServiceId === service.id} onClick={() => chooseAppointmentService(service.id)}>
+              <strong>{service.name}</strong><span>{service.coach_name || 'Living Dawn coach'} · {service.duration_minutes} min</span><span>{formatCurrency(service.base_price_cents, service.currency)}</span>
+            </button>)}
+          </aside>
+        </div>
       </>}
     </section>
 

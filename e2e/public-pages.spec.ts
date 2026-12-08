@@ -11,6 +11,10 @@ test.beforeEach(async ({ page }) => {
         id: 'e2e-yoga', coach_id: 'coach-1', name: 'Slow Flow Yoga',
         short_description: 'A gentle class for a grounded start.', service_type: 'group_class',
         category: 'yoga_movement', base_price_cents: 1800, currency: 'USD', duration_minutes: 60, service_image_paths: [],
+      }, {
+        id: 'e2e-coaching', coach_id: 'coach-1', name: 'Health Coaching Consultation',
+        short_description: 'One-on-one support at a time that works for you.', service_type: 'appointment',
+        category: 'health_coaching', base_price_cents: 6500, currency: 'USD', duration_minutes: 60, service_image_paths: [],
       }] })
     } else if (url.pathname.endsWith('/sessions')) {
       const start = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
@@ -24,6 +28,14 @@ test.beforeEach(async ({ page }) => {
         profile_id: 'coach-1', full_name: 'Jordan Reyes', bio: 'Welcoming movement for every season.',
         credentials: 'RYT-500', specialties: ['mobility', 'mindful movement'],
         profile_image_url: 'https://images.example.test/jordan.jpg',
+      }] })
+    } else if (url.pathname.endsWith('/rpc/get_public_appointment_availability')) {
+      const start = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+      start.setHours(10, 0, 0, 0)
+      const end = new Date(start.getTime() + 60 * 60 * 1000)
+      await route.fulfill({ json: [{
+        local_date: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`,
+        starts_at: start.toISOString(), ends_at: end.toISOString(), time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       }] })
     } else if (url.pathname.endsWith('/podcast_episodes')) {
       await route.fulfill({ json: [{
@@ -60,6 +72,24 @@ test('anonymous visitor is sent to account sign-in when trying to reserve a sess
   expect(bookingRpcRequests).toEqual([])
 })
 
+test('one-on-one services stay off the group calendar and show coach availability when selected', async ({ page }) => {
+  const appointmentBookingRequests: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/rpc/reserve_appointment')) appointmentBookingRequests.push(request.url())
+  })
+
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: /Health Coaching Consultation/ })).toBeVisible()
+  await expect(page.locator('.calendar-session-details strong')).toHaveText('Slow Flow Yoga')
+  await page.getByRole('button', { name: /Health Coaching Consultation/ }).click()
+  const appointmentTime = page.locator('.appointment-slot').first()
+  await expect(appointmentTime).toBeVisible()
+  await expect(appointmentTime).toContainText('60 minutes')
+  await appointmentTime.click()
+  await expect(page.getByRole('alert')).toContainText('Sign in or create an account before booking an appointment.')
+  expect(appointmentBookingRequests).toEqual([])
+})
+
 const publicPages = [
   { hash: '#offerings', heading: 'Ways to work together' },
   { hash: '#about', heading: 'Wellness with room for real life' },
@@ -83,6 +113,7 @@ test('anonymous visitor sees accurate service, coach, and podcast details', asyn
   await expect(serviceCard).toContainText('A gentle class for a grounded start.')
   await expect(serviceCard).toContainText('60 minutes')
   await expect(serviceCard).toContainText('$18.00 / person')
+  await expect(page.locator('.service-offering-card').filter({ hasText: 'Health Coaching Consultation' })).toContainText('$65.00')
 
   await page.goto('/#about')
   const coachCard = page.locator('.coach-profile-card').filter({ hasText: 'Jordan Reyes' })

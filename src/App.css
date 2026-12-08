@@ -50,6 +50,18 @@ h1, .section-heading h2, .information-card h2 { font-family: 'Playfair Display',
 .calendar-filters select { min-width: 205px; padding: 11px 34px 11px 13px; border: 1px solid var(--line); border-radius: 6px; color: var(--deep-blue); background: var(--paper); font: inherit; font-size: 12px; letter-spacing: normal; text-transform: none; }
 .clear-calendar-filters { padding: 10px 4px; border: 0; color: var(--deep-blue); background: transparent; font: inherit; font-size: 11px; text-decoration: underline; cursor: pointer; }
 .month-calendar-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.calendar-booking-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: start; gap: 24px; }
+.calendar-primary-column { min-width: 0; }
+.calendar-primary-column .month-calendar-grid { grid-template-columns: minmax(0, 1fr); }
+.one-on-one-sidebar { position: sticky; top: 24px; display: grid; gap: 10px; padding: 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.one-on-one-sidebar .eyebrow { margin: 0; }
+.one-on-one-sidebar h3 { margin: 0; color: var(--ink); font: 500 23px 'Playfair Display', Georgia, serif; }
+.one-on-one-sidebar > p:not(.eyebrow) { margin: 0 0 5px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.appointment-service-option { display: grid; gap: 5px; width: 100%; padding: 13px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: transparent; text-align: left; cursor: pointer; }
+.appointment-service-option:hover, .appointment-service-option.active { border-color: var(--dusky-blue); background: #EDF1EA; }
+.appointment-service-option strong { font-size: 12px; }
+.appointment-service-option span, .appointment-service-empty { color: var(--muted); font-size: 10px; line-height: 1.5; }
+.appointment-service-empty { margin: 5px 0 0; }
 .month-calendar { padding: 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
 .month-calendar h3 { margin: 0 0 18px; color: var(--ink); font: 500 22px 'Playfair Display', Georgia, serif; }
 .calendar-weekdays, .calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
@@ -73,6 +85,13 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
 .calendar-session-details { display: grid; gap: 5px; color: var(--ink); font-size: 12px; }
 .calendar-session-details > span { color: #718493; font-size: 11px; }
 .calendar-session-details > p { margin: 2px 0 0; color: var(--muted); font-size: 11px; }
+.appointment-availability-note { margin: -4px 0 14px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.appointment-slot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.appointment-slot { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--paper); text-align: left; cursor: pointer; }
+.appointment-slot:hover { border-color: var(--dusky-blue); background: #EDF1EA; }
+.appointment-slot:disabled { opacity: .65; cursor: wait; }
+.appointment-slot strong { font-size: 13px; }
+.appointment-slot span, .appointment-slot small { color: var(--muted); font-size: 10px; }
 .payment-note { color: #718493; font-size: 10px; margin: -18px 0 22px; }
 .demo-banner, .notice-banner, .error-banner { border-radius: 9px; padding: 13px 16px; margin: 0 0 18px; font-size: 12px; line-height: 1.6; }
 .demo-banner { background: #E5EBEF; color: var(--deep-blue); }
@@ -387,6 +406,9 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
   .calendar-filters select { width: 100%; }
   .clear-calendar-filters { align-self: flex-start; }
   .month-calendar-grid { grid-template-columns: 1fr; }
+  .calendar-booking-layout { grid-template-columns: 1fr; }
+  .one-on-one-sidebar { position: static; }
+  .appointment-slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .month-calendar { padding: 19px 15px; }
   .calendar-session-row { grid-template-columns: 1fr; gap: 8px; }
   .calendar-session-row .button { justify-self: stretch; }

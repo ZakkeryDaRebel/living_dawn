@@ -16,6 +16,7 @@ import type {
   BlogPostInput,
   BlogPostPreview,
   AccountProfile,
+  AppointmentSlot,
   Booking,
   CoachProfile,
   ManagerAccess,
@@ -129,12 +130,22 @@ export class SupabaseService extends Service {
   onSessionAvailabilityChange(callback: () => void): () => void {
     const channel = this.supabase.channel('public-session-availability')
       .on('postgres_changes', {
-        event: 'UPDATE',
+        event: '*',
         schema: 'public',
         table: 'sessions',
       }, callback)
       .subscribe()
     return () => { void this.supabase.removeChannel(channel) }
+  }
+
+  async getPublicAppointmentAvailability(serviceId: string, fromDate: string, throughDate: string): Promise<AppointmentSlot[]> {
+    const { data, error } = await this.supabase.rpc('get_public_appointment_availability', {
+      requested_service_id: serviceId,
+      requested_start_date: fromDate,
+      requested_end_date: throughDate,
+    })
+    if (error) throw error
+    return data as AppointmentSlot[]
   }
 
   async signUp(name: string, email: string, password: string): Promise<boolean> {
@@ -598,6 +609,17 @@ export class SupabaseService extends Service {
       requested_session_id: sessionId,
       requested_extra_attendees: extraAttendees,
       requested_method: method,
+    })
+    if (error) throw error
+  }
+
+  async reserveAppointment(serviceId: string, localDate: string, startsAt: string): Promise<void> {
+    const { data: { session } } = await this.supabase.auth.getSession()
+    if (!session) throw new Error('Sign in or create an account before booking an appointment.')
+    const { error } = await this.supabase.rpc('reserve_appointment', {
+      requested_service_id: serviceId,
+      requested_local_date: localDate,
+      requested_starts_at: startsAt,
     })
     if (error) throw error
   }

@@ -10,6 +10,13 @@ export type Session = {
   status: 'open' | 'cancelled' | 'completed'
 }
 
+export type AppointmentSlot = {
+  local_date: string
+  starts_at: string
+  ends_at: string
+  time_zone: string
+}
+
 export const serviceCategories = [
   { value: 'yoga_movement', label: 'Yoga & movement' },
   { value: 'health_coaching', label: 'Health coaching' },
