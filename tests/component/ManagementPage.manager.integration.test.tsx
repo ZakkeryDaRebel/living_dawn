@@ -144,7 +144,7 @@ describe('ManagementPage coach and admin workflows', () => {
     expect(actions.selectCoach).toHaveBeenCalledWith('coach-1')
   })
 
-  it('shows booking names and opted-in contact details in the session roster', async () => {
+  it('always shows booking email and displays a phone number when one is available', async () => {
     const user = userEvent.setup()
     const bookingRows: ManagedSessionBooking[] = [
       {
@@ -155,7 +155,7 @@ describe('ManagementPage coach and admin workflows', () => {
       {
         session_id: 'session-1', service_name: 'Slow Flow Yoga', starts_at: session.starts_at, ends_at: session.ends_at,
         location: 'Studio', booking_count: 2, booking_id: 'booking-2', customer_name: 'Morgan Lane',
-        contact_email: null, contact_phone: null,
+        contact_email: 'morgan.lane@example.test', contact_phone: null,
       },
     ]
     const { actions } = renderManager(coachAccess, { ...dashboard, sessionBookings: bookingRows })
@@ -166,7 +166,7 @@ describe('ManagementPage coach and admin workflows', () => {
     expect(screen.getByRole('link', { name: 'customer.talia@livingdawn.test' })).toHaveAttribute('href', 'mailto:customer.talia@livingdawn.test')
     expect(screen.getByRole('link', { name: '555-0182' })).toHaveAttribute('href', 'tel:555-0182')
     expect(screen.getByText('Morgan Lane')).toBeInTheDocument()
-    expect(screen.getByText('No contact details were shared for booking notifications.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'morgan.lane@example.test' })).toHaveAttribute('href', 'mailto:morgan.lane@example.test')
     expect(actions.initialize).toHaveBeenCalled()
   })
 

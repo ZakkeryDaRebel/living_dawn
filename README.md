@@ -79,6 +79,8 @@ Apply `20261202000000_coach_admin_management_policies.sql` after the initial sch
 
 Coach and admin membership must be assigned through trusted database or server-side administration; users cannot grant these roles to themselves from the website. To promote an already registered account, an administrator can add its existing profile ID to `public.coaches` or `public.admin_users` from the Supabase SQL Editor. Availability overrides record dates and hours; sessions remain separate, so cancel or update affected sessions in Coach Studio when adding time off.
 
+In Coach Studio, the assigned active coach can see attendee names and email addresses for upcoming public sessions with confirmed bookings, plus a phone number when one is on the account. Admins managing another coach do not receive those attendee contact details.
+
 For example, after replacing the email below, run one of these as a database administrator to assign the first role:
 
 ```sql
@@ -109,7 +111,7 @@ Apply the migration and deploy the function to development first, then repeat fo
 
 Published group-class sessions appear on the public calendar. Published appointment services appear in the calendar’s one-on-one panel; selecting one loads coach-local start times that fit the service duration, weekly availability, time-off overrides, and existing open sessions. Booking an appointment creates a capacity-one session and booking together through a database function.
 
-Apply `20261216000000_public_appointment_availability.sql` and `20261217000000_include_single_confirmed_session_bookings.sql` to both the development and production Supabase projects before deploying the updated frontend. The availability migration exposes only bookable time slots publicly and validates the selected time again when the customer books. The booking-roster migration makes upcoming public sessions visible to their assigned active coach after one or more confirmed bookings; one-on-one reservations are stored as capacity-one sessions with confirmed bookings.
+Apply `20261216000000_public_appointment_availability.sql`, `20261217000000_include_single_confirmed_session_bookings.sql`, and `20261218000000_show_customer_contact_to_assigned_coach.sql` to both the development and production Supabase projects before deploying the updated frontend. The availability migration exposes only bookable time slots publicly and validates the selected time again when the customer books. The booking-roster migration makes upcoming public sessions visible to their assigned active coach after one or more confirmed bookings; one-on-one reservations are stored as capacity-one sessions with confirmed bookings. The contact migration shares each attendee's email and, when present, phone number with that assigned active coach for booking coordination.
 
 ## Daily Goals
 
