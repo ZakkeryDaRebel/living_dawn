@@ -98,14 +98,16 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
   const visibleMonthKeys = useMemo(() => new Set(months.map(monthKey)), [months])
   const calendarFromDate = `${months[0].getFullYear()}-${String(months[0].getMonth() + 1).padStart(2, '0')}-01`
   const calendarThroughDate = dateKey(new Date(months[1].getFullYear(), months[1].getMonth() + 1, 0))
-  const appointmentServices = services.filter((service) => service.service_type === 'appointment')
+  const appointmentServices = useMemo(() => services.filter((service) => service.service_type === 'appointment'), [services])
   const appointmentService = appointmentServices.find((service) => service.id === appointmentServiceId) ?? null
-  const groupServices = services.filter((service) => service.service_type === 'group_class')
+  const groupServices = useMemo(() => services.filter((service) => service.service_type === 'group_class'), [services])
+  const filteredAppointmentServices = useMemo(() => appointmentServices.filter((service) => coachFilter === 'all' || service.coach_id === coachFilter), [appointmentServices, coachFilter])
   const coaches = useMemo(() => {
     const uniqueCoaches = new Map<string, string>()
-    groupServices.forEach((service) => uniqueCoaches.set(service.coach_id, service.coach_name || 'Coach'))
+    services.forEach((service) => uniqueCoaches.set(service.coach_id, service.coach_name || 'Coach'))
     return [...uniqueCoaches.entries()].sort((a, b) => a[1].localeCompare(b[1]))
-  }, [groupServices])
+  }, [services])
+  const filteredGroupServices = useMemo(() => groupServices.filter((service) => coachFilter === 'all' || service.coach_id === coachFilter), [groupServices, coachFilter])
   const filteredServices = useMemo(() => groupServices.filter((service) =>
     (serviceFilter === 'all' || service.id === serviceFilter)
     && (coachFilter === 'all' || service.coach_id === coachFilter),
@@ -144,7 +146,6 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
     setAppointmentSlots([])
     setAppointmentServiceId(serviceId)
     setServiceFilter('all')
-    setCoachFilter('all')
     if (serviceId) {
       setAppointmentLoading(true)
       void presenter.loadAppointmentAvailability(serviceId, calendarFromDate, calendarThroughDate, true)
@@ -173,23 +174,28 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
         <div><p className="eyebrow">Come as you are</p><h2>Find a time that feels right.</h2></div>
         <p>Browse group sessions or choose a one-on-one service to see when a coach is available.</p>
       </div>
-      {!appointmentServiceId && <div className="calendar-filters" aria-label="Filter calendar">
-        <label>
+      <div className="calendar-filters" aria-label="Filter calendar">
+        {!appointmentServiceId && <label>
           <span>Service</span>
           <select aria-label="Filter by service" value={serviceFilter} onChange={(event) => setServiceFilter(event.target.value)}>
             <option value="all">All services</option>
-            {groupServices.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
+            {filteredGroupServices.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
           </select>
-        </label>
+        </label>}
         <label>
           <span>Coach</span>
-          <select aria-label="Filter by coach" value={coachFilter} onChange={(event) => setCoachFilter(event.target.value)}>
+          <select aria-label="Filter by coach" value={coachFilter} onChange={(event) => {
+            const nextCoachId = event.target.value
+            setCoachFilter(nextCoachId)
+            setServiceFilter('all')
+            if (appointmentServiceId && nextCoachId !== 'all' && appointmentService?.coach_id !== nextCoachId) chooseAppointmentService('')
+          }}>
             <option value="all">All coaches</option>
             {coaches.map(([coachId, name]) => <option key={coachId} value={coachId}>{name}</option>)}
           </select>
         </label>
         {(serviceFilter !== 'all' || coachFilter !== 'all') && <button className="clear-calendar-filters" type="button" onClick={() => { setServiceFilter('all'); setCoachFilter('all') }}>Clear filters</button>}
-      </div>}
+      </div>
       <p className="payment-note">Reservations are saved to your account. Payment is arranged with the coach for this MVP.</p>
       {!isSupabaseConfigured && <p className="demo-banner">Preview schedule · Connect Supabase to show your live services and sessions.</p>}
       {notice && <p className="notice-banner" role="status">{notice} <a href="#account">View my account →</a></p>}
@@ -242,7 +248,7 @@ export function ServicePage({ presenterFactory = defaultServicePresenterFactory 
             <button className={`appointment-service-option${!appointmentServiceId ? ' active' : ''}`} type="button" aria-pressed={!appointmentServiceId} onClick={() => chooseAppointmentService('')}>
               <strong>Group sessions</strong><span>Browse scheduled classes on the calendar</span>
             </button>
-            {!appointmentServices.length ? <p className="appointment-service-empty">No one-on-one services are currently published.</p> : appointmentServices.map((service) => <button className={`appointment-service-option${appointmentServiceId === service.id ? ' active' : ''}`} type="button" key={service.id} aria-pressed={appointmentServiceId === service.id} onClick={() => chooseAppointmentService(service.id)}>
+            {!filteredAppointmentServices.length ? <p className="appointment-service-empty">{coachFilter === 'all' ? 'No one-on-one services are currently published.' : 'This coach has no published one-on-one services.'}</p> : filteredAppointmentServices.map((service) => <button className={`appointment-service-option${appointmentServiceId === service.id ? ' active' : ''}`} type="button" key={service.id} aria-pressed={appointmentServiceId === service.id} onClick={() => chooseAppointmentService(service.id)}>
               <strong>{service.name}</strong><span>{service.coach_name || 'Living Dawn coach'} · {service.duration_minutes} min</span><span>{formatCurrency(service.base_price_cents, service.currency)}</span>
             </button>)}
           </aside>

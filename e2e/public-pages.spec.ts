@@ -82,6 +82,7 @@ test('one-on-one services stay off the group calendar and show coach availabilit
   await expect(page.getByRole('button', { name: /Health Coaching Consultation/ })).toBeVisible()
   await expect(page.locator('.calendar-session-details strong')).toHaveText('Slow Flow Yoga')
   await page.getByRole('button', { name: /Health Coaching Consultation/ }).click()
+  await expect(page.getByLabel('Filter by coach')).toBeVisible()
   const appointmentTime = page.locator('.appointment-slot').first()
   await expect(appointmentTime).toBeVisible()
   await expect(appointmentTime).toContainText('60 minutes')

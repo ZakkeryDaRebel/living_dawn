@@ -67,7 +67,8 @@ type ManagementBackend = ServicePort<SupabaseService,
   'onAuthStateChange' | 'getManagerAccess' | 'getManagerCoachOptions' | 'getManagerDashboard' |
   'createManagedService' | 'updateManagedService' | 'uploadManagedServiceImages' | 'deleteManagedServiceImage' | 'createManagedSession' | 'updateManagedSession' |
   'createWeeklyAvailability' | 'updateWeeklyAvailability' | 'deleteWeeklyAvailability' |
-  'createAvailabilityOverrides' | 'deleteAvailabilityOverride'>
+  'createAvailabilityOverrides' | 'deleteAvailabilityOverride'> &
+  Partial<Pick<SupabaseService, 'onSessionAvailabilityChange'>>
 
 type NewService = Omit<ServiceListing, 'id' | 'coach_id' | 'sessions' | 'photos'> & { is_published: boolean; is_active: boolean }
 type NewSession = Omit<Session, 'id' | 'status'> & { status?: Session['status']; price_override_cents?: number | null }
@@ -90,8 +91,14 @@ export class ManagementPresenter extends Presenter<ManagementPageView, Managemen
     const unsubscribe = this.service.onAuthStateChange(() => {
       queueMicrotask(() => { void this.load() })
     })
+    const unsubscribeSessionChanges = this.service.onSessionAvailabilityChange?.(() => {
+      if (this.access.isCoach || this.access.isAdmin) void this.load(this.selectedCoachId ?? undefined)
+    })
     void this.load()
-    return unsubscribe
+    return () => {
+      unsubscribe()
+      unsubscribeSessionChanges?.()
+    }
   }
 
   async load(preferredCoachId?: string): Promise<void> {

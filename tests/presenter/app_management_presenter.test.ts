@@ -160,6 +160,33 @@ describe('ManagementPresenter for a visitor without manager access', () => {
 })
 
 describe('ManagementPresenter for an assigned coach', () => {
+  it('reloads the booking roster when public session availability changes and unsubscribes on cleanup', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<ManagementPageView>()
+    const access = { userId: 'coach-1', coachId: 'coach-1', isCoach: true, isAdmin: false }
+    const authUnsubscribe = jest.fn()
+    const sessionUnsubscribe = jest.fn()
+    let sessionChanged: (() => void) | undefined
+    when(backend.onAuthStateChange(anything())).thenReturn(authUnsubscribe)
+    when(backend.onSessionAvailabilityChange(anything())).thenCall((callback: () => void) => {
+      sessionChanged = callback
+      return sessionUnsubscribe
+    })
+    when(backend.getManagerAccess()).thenResolve(access)
+    when(backend.getManagerDashboard('coach-1')).thenResolve(emptyManagerDashboard)
+
+    const presenter = new ManagementPresenter(instance(view), { create: () => instance(backend) })
+    const stop = presenter.initialize()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    sessionChanged?.()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    stop()
+
+    verify(backend.getManagerDashboard('coach-1')).twice()
+    expect(authUnsubscribe).toHaveBeenCalledTimes(1)
+    expect(sessionUnsubscribe).toHaveBeenCalledTimes(1)
+  })
+
   it('creates a valid service for the assigned coach and reloads the dashboard', async () => {
     const backend = mock<SupabaseService>()
     const view = mock<ManagementPageView>()

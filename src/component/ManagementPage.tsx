@@ -261,12 +261,12 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
 
       {tab === 'bookings' && <section className="manager-bookings">
         <div className="manager-list-panel">
-          <div className="manager-panel-heading"><div><h2>Session bookings</h2><p className="manager-help">Choose a public upcoming session with more than one booking.</p></div></div>
+          <div className="manager-panel-heading"><div><h2>Session bookings</h2><p className="manager-help">Choose a public upcoming session with at least one confirmed booking.</p></div></div>
           {bookingSessions.length ? <>
             <label className="manager-booking-picker">Session<select aria-label="Choose session bookings" value={selectedBookingSessionId} onChange={(event) => setSelectedBookingSessionId(event.target.value)}>
               <option value="">Choose a session</option>
               {bookingSessions.map((session) => <option key={session.id} value={session.id}>
-                {session.serviceName} · {localTimeLabel(session.startsAt)} · {session.bookingCount} bookings
+                {session.serviceName} · {localTimeLabel(session.startsAt)} · {session.bookingCount} {session.bookingCount === 1 ? 'booking' : 'bookings'}
               </option>)}
             </select></label>
             {selectedBookingSession ? <>
@@ -274,7 +274,7 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
                 <h3>{selectedBookingSession.serviceName}</h3>
                 <p>{localTimeLabel(selectedBookingSession.startsAt)} – {new Intl.DateTimeFormat('en-US', { timeStyle: 'short' }).format(new Date(selectedBookingSession.rows[0].ends_at))}</p>
                 {selectedBookingSession.rows[0].location && <p>{selectedBookingSession.rows[0].location}</p>}
-                <p>{selectedBookingSession.bookingCount} non-cancelled bookings</p>
+                <p>{selectedBookingSession.bookingCount} confirmed {selectedBookingSession.bookingCount === 1 ? 'booking' : 'bookings'}</p>
               </div>
               <div className="manager-booking-roster">
                 {selectedBookingSession.rows.map((booking) => <article className="manager-booking-person" key={booking.booking_id}>
@@ -286,7 +286,7 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
               </div>
               <p className="manager-help">Email or phone is shown only when the customer opted in to notifications through that channel.</p>
             </> : <p className="manager-empty">Choose a session to see its bookings.</p>}
-          </> : <p className="manager-empty">{access.isAdmin && coachId !== access.userId ? 'Attendee names and contact details are only available to the assigned active coach.' : 'No public upcoming sessions have more than one non-cancelled booking yet.'}</p>}
+          </> : <p className="manager-empty">{access.isAdmin && coachId !== access.userId ? 'Attendee names and contact details are only available to the assigned active coach.' : 'No public upcoming sessions have a confirmed booking yet.'}</p>}
         </div>
       </section>}
 

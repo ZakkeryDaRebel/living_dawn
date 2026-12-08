@@ -170,11 +170,29 @@ describe('ManagementPage coach and admin workflows', () => {
     expect(actions.initialize).toHaveBeenCalled()
   })
 
+  it('shows a public session with a single confirmed booking', async () => {
+    const user = userEvent.setup()
+    const oneConfirmedBooking: ManagedSessionBooking = {
+      session_id: 'appointment-session-1', service_name: 'Health Coaching',
+      starts_at: '2030-05-10T16:00:00.000Z', ends_at: '2030-05-10T17:00:00.000Z',
+      location: null, booking_count: 1, booking_id: 'appointment-booking-1',
+      customer_name: 'Talia Brooks', contact_email: null, contact_phone: null,
+    }
+    renderManager(coachAccess, { ...dashboard, sessionBookings: [oneConfirmedBooking] })
+    await user.click(screen.getByRole('button', { name: 'Bookings' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Choose session bookings' }), 'appointment-session-1')
+
+    expect(screen.getByRole('option', { name: /Health Coaching.*1 booking/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Health Coaching' })).toBeInTheDocument()
+    expect(screen.getByText('1 confirmed booking')).toBeInTheDocument()
+    expect(screen.getByText('Talia Brooks')).toBeInTheDocument()
+  })
+
   it('handles empty roster, restricted access, and service photo controls', async () => {
     const user = userEvent.setup()
     const { actions } = renderManager(coachAccess, { ...dashboard, sessionBookings: [], services: [{ ...service, photos: [{ path: 'service-1/photo.png', url: 'https://images.test/photo.png' }] }] })
     await user.click(screen.getByRole('button', { name: 'Bookings' }))
-    expect(screen.getByText('No public upcoming sessions have more than one non-cancelled booking yet.')).toBeInTheDocument()
+    expect(screen.getByText('No public upcoming sessions have a confirmed booking yet.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Services' }))
     await user.click(screen.getByRole('button', { name: /Slow Flow Yoga/ }))
     expect(screen.getByRole('img', { name: 'Slow Flow Yoga photo 1' })).toHaveAttribute('src', 'https://images.test/photo.png')

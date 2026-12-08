@@ -92,6 +92,53 @@ describe('ServicePage integration', () => {
     expect(await screen.findByRole('heading', { name: 'No appointment times are available yet.' })).toBeInTheDocument()
   })
 
+  it('uses the same coach filter for group sessions and one-on-one services', async () => {
+    const coachTwoGroup = {
+      ...serviceFixture,
+      id: 'yoga-coach-two',
+      coach_id: 'coach-2',
+      coach_name: 'Jordan Reyes',
+      name: 'Yoga in the Park',
+      sessions: [{ ...sessionThisMonthOrNext(), id: 'session-coach-two', service_id: 'yoga-coach-two' }],
+    }
+    const coachOneAppointment = {
+      ...serviceFixture,
+      id: 'appointment-coach-one',
+      name: 'Health Coaching Consultation',
+      service_type: 'appointment' as const,
+      sessions: [],
+    }
+    const coachTwoAppointment = {
+      ...coachOneAppointment,
+      id: 'appointment-coach-two',
+      coach_id: 'coach-2',
+      coach_name: 'Jordan Reyes',
+      name: 'Weights Training',
+    }
+    const backend: ServiceBackend = {
+      getServices: jest.fn().mockResolvedValue([coachOneAppointment, coachTwoAppointment, coachTwoGroup]),
+      reserveSession: jest.fn(),
+      getPublicAppointmentAvailability: jest.fn().mockResolvedValue([]),
+      reserveAppointment: jest.fn(),
+    }
+
+    render(<ServicePage presenterFactory={(view) => new ServicePresenter(view, { create: () => backend })} />)
+    expect(await screen.findByRole('button', { name: /Health Coaching/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Weights Training/ })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Filter by coach'), { target: { value: 'coach-1' } })
+    expect(screen.getByRole('button', { name: /Health Coaching/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Weights Training/ })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Health Coaching/ }))
+    expect(screen.getByLabelText('Filter by coach')).toHaveValue('coach-1')
+    expect(await screen.findByText('No appointment times are available yet.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Filter by coach'), { target: { value: 'coach-2' } })
+    expect(screen.getByRole('button', { name: /Weights Training/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Health Coaching/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Yoga in the Park', { selector: 'strong' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Filter by service')).toBeInTheDocument()
+  })
+
   it('shows an empty calendar when no sessions are published', async () => {
     const backend: ServiceBackend = {
       getServices: jest.fn().mockResolvedValue([]),

@@ -109,7 +109,7 @@ Apply the migration and deploy the function to development first, then repeat fo
 
 Published group-class sessions appear on the public calendar. Published appointment services appear in the calendar’s one-on-one panel; selecting one loads coach-local start times that fit the service duration, weekly availability, time-off overrides, and existing open sessions. Booking an appointment creates a capacity-one session and booking together through a database function.
 
-Apply `20261216000000_public_appointment_availability.sql` to both the development and production Supabase projects before deploying the updated frontend. The migration exposes only bookable time slots publicly and validates the selected time again when the customer books.
+Apply `20261216000000_public_appointment_availability.sql` and `20261217000000_include_single_confirmed_session_bookings.sql` to both the development and production Supabase projects before deploying the updated frontend. The availability migration exposes only bookable time slots publicly and validates the selected time again when the customer books. The booking-roster migration makes upcoming public sessions visible to their assigned active coach after one or more confirmed bookings; one-on-one reservations are stored as capacity-one sessions with confirmed bookings.
 
 ## Daily Goals
 
