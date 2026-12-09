@@ -10,7 +10,7 @@
 .header-cta { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; color: var(--deep-blue); border: 1px solid var(--dawn-peach); border-radius: 99px; padding: 11px 17px; font-size: 12px; white-space: nowrap; background: var(--dawn-peach); }
 .header-cta span { color: var(--deep-blue); font-size: 15px; }
 main { min-height: 70vh; }
-.hero-section { display: grid; grid-template-columns: 1fr .9fr; min-height: clamp(560px, 66.67vw, 1000px); padding: 77px 10.2% 48px; position: relative; align-items: center; gap: 4%; color: var(--cream); background: var(--deep-blue); }
+.hero-section { display: grid; grid-template-columns: 1fr .9fr; min-height: clamp(430px, 58vh, 560px); padding: 77px 10.2% 48px; position: relative; align-items: center; gap: 4%; color: var(--cream); background: var(--deep-blue); }
 .hero-copy { position: relative; z-index: 1; padding-bottom: 28px; }
 .eyebrow { color: #526F88; text-transform: uppercase; letter-spacing: 2px; font-size: 10px; line-height: 1.5; font-weight: 700; margin: 0 0 21px; }
 h1, h2, h3, p { margin-top: 0; }
@@ -30,7 +30,7 @@ h1, .section-heading h2, .information-card h2 { font-family: 'Playfair Display',
 .button-outline:hover { background: #E5EBEF; }
 .hero-section .button-outline { color: var(--cream); border-color: rgba(255,244,233,.7); }
 .hero-section .button-outline:hover { color: var(--deep-blue); background: var(--cream); }
-.hero-art { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(90deg, rgba(31,46,61,.78) 0%, rgba(31,46,61,.5) 43%, rgba(31,46,61,.08) 100%), url('/starry_night.png') center / cover no-repeat; }
+.hero-art { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(90deg, rgba(31,46,61,.78) 0%, rgba(31,46,61,.5) 43%, rgba(31,46,61,.08) 100%), url('/starry_night.png') center bottom / cover no-repeat; }
 .art-caption { position: absolute; bottom: 23px; right: 22px; color: var(--cream); font-family: 'Playfair Display', Georgia, serif; font-size: 17px; font-style: italic; }
 .hero-index { position: absolute; z-index: 1; bottom: 43px; left: 10.2%; color: rgba(255,244,233,.72); font-size: 10px; letter-spacing: 2px; display: flex; align-items: center; gap: 9px; }
 .hero-index span:first-child { color: var(--dawn-peach); }
@@ -392,7 +392,7 @@ button.calendar-day.selected { border-color: var(--deep-blue); color: var(--crea
   .hero-copy { padding: 0; }
   .hero-copy h1 { font-size: 58px; }
   .hero-description { font-size: 13px; }
-  .hero-art { background-position: 65% center; }
+  .hero-art { background-position: 65% bottom; }
   .hero-index { left: auto; right: 23px; bottom: 25px; }
   .calendar-section, .inner-page { padding: 60px 20px 75px; }
   .section-heading { display: block; margin-bottom: 25px; }
