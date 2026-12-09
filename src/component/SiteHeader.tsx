@@ -2,6 +2,12 @@ import { prefetchPublicPageData } from '../model/SupabaseService'
 
 export type PageKey = 'services' | 'account' | 'blog' | 'podcasts' | 'offerings' | 'about' | 'manage' | 'admin'
 
+function prefetchPageData(page: PageKey): void {
+  if (page === 'blog' || page === 'podcasts' || page === 'offerings' || page === 'about') {
+    prefetchPublicPageData(page)
+  }
+}
+
 const links: { key: PageKey; label: string }[] = [
   { key: 'services', label: 'Calendar' },
   { key: 'offerings', label: 'What we offer' },
@@ -26,12 +32,8 @@ export function SiteHeader({ activePage, canManage, isAdmin }: { activePage: Pag
             href={`#${key}`}
             className={activePage === key ? 'nav-link active' : 'nav-link'}
             aria-current={activePage === key ? 'page' : undefined}
-            onPointerEnter={() => {
-              if (key === 'blog' || key === 'podcasts' || key === 'offerings' || key === 'about') prefetchPublicPageData(key)
-            }}
-            onFocus={() => {
-              if (key === 'blog' || key === 'podcasts' || key === 'offerings' || key === 'about') prefetchPublicPageData(key)
-            }}
+            onPointerEnter={() => prefetchPageData(key)}
+            onFocus={() => prefetchPageData(key)}
           >
             {label}
           </a>

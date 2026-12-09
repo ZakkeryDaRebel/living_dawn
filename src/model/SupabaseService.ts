@@ -1,6 +1,7 @@
 import { createClient, FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js'
 import publicConfig from '../../config.public.json'
 import { getDemoServices } from './DemoCatalog'
+import { retryTransientRead } from './retryTransientRead'
 import { Service } from './Service'
 import type { ServiceFactory } from './ServiceFactory'
 import type {
@@ -37,27 +38,6 @@ import type {
 // using its own values. The JSON config remains the local/default fallback.
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? publicConfig.SUPABASE_URL).replace(/\/$/, '')
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? publicConfig.SUPABASE_PUBLISHABLE_KEY
-
-async function retryTransientRead(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
-  if (method.toUpperCase() !== 'GET') return fetch(input, init)
-  const sourceSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined)
-
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      const requestInput = input instanceof Request ? input.clone() : input
-      const signal = sourceSignal
-        ? AbortSignal.any([sourceSignal, AbortSignal.timeout(12_000)])
-        : AbortSignal.timeout(12_000)
-      const response = await fetch(requestInput, { ...init, signal })
-      if (![502, 503, 504].includes(response.status) || attempt >= 2) return response
-      await response.body?.cancel()
-    } catch (error) {
-      if (sourceSignal?.aborted || attempt >= 2) throw error
-    }
-    await new Promise((resolve) => setTimeout(resolve, (150 * 2 ** attempt) + Math.random() * 100))
-  }
-}
 
 const defaultClient = createClient(supabaseUrl, publishableKey, {
   global: { fetch: retryTransientRead },

@@ -369,7 +369,10 @@ describe('SupabaseService unit behavior', () => {
     const service = new SupabaseService(client as unknown as SupabaseClient)
     const callback = jest.fn()
     const stop = service.onSessionAvailabilityChange(callback)
-    expect(channel.on).toHaveBeenCalledWith('postgres_changes', expect.objectContaining({ table: 'sessions', event: '*' }), callback)
+    expect(channel.on).toHaveBeenCalledWith('postgres_changes', expect.objectContaining({ table: 'sessions', event: '*' }), expect.any(Function))
+    const onChange = channel.on.mock.calls[0][2] as () => void
+    onChange()
+    expect(callback).toHaveBeenCalledTimes(1)
     stop()
     expect(client.removeChannel).toHaveBeenCalledWith(channel)
   })

@@ -14,8 +14,9 @@
 | 12/5  | Update color scheme, add logo, front end changes with calandar, offers, and photo carosuel with tests                | 4     |
 | 12/7  | Learn diff between migrations and edge functions, fix and add tests, admin dashboard, blog posting and embedding     | 4     |
 | 12/8  | Code cleanup, adjust content to correct buisness concepts, add tests, front page photo, RAG system, prepare for demo | 3.5   |
+| 12/9  | Improve performance, speed, security                                                                                 | 0.5   |
 
-## Total: 28 hr 0 min / 30 hr
+## Total: 28 hr 30 min / 30 hr
 
 # Final Project Report
 
