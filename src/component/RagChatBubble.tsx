@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { defaultRagPresenterFactory, type RagPresenterFactory } from '../presenter/RagPresenter'
 import type { LivingDawnRagAnswer } from '../model/types'
+import { safeNavigationUrl } from './safeUrl'
 
 export function RagChatBubble({ presenterFactory = defaultRagPresenterFactory }: { presenterFactory?: RagPresenterFactory } = {}) {
   const [open, setOpen] = useState(false)
@@ -59,7 +60,7 @@ export function RagChatBubble({ presenterFactory = defaultRagPresenterFactory }:
           {answer.sources.length > 0 && <section className="rag-sources" aria-label="Sources">
             <h3>From the site</h3>
             <ul>{answer.sources.map((source, index) => <li key={`${source.type}-${source.url}-${index}`}>
-              <a href={source.url}>{source.title}<span aria-hidden="true"> ↗</span></a>
+              {safeNavigationUrl(source.url) && <a href={safeNavigationUrl(source.url)!}>{source.title}<span aria-hidden="true"> ↗</span></a>}
               <span className="rag-source-type">{source.type}</span>
             </li>)}</ul>
           </section>}

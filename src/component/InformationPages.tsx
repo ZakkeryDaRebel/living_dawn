@@ -10,6 +10,7 @@ import {
 } from '../presenter/InformationPresenter'
 import { ServicePhotoCarousel } from './ServicePhotoCarousel'
 import { BlogMarkdown } from './BlogMarkdown'
+import { safeNavigationUrl } from './safeUrl'
 import { formatCurrency, formatDate } from './formatters'
 
 type InformationPageProps = { presenterFactory?: InformationPresenterFactory }
@@ -29,10 +30,11 @@ function ServiceOfferingCard({ service }: { service: ServiceListing }) {
 }
 
 function InformationItemCard({ item, index, pageKey }: { item: InformationItem; index: number; pageKey: string }) {
+  const href = item.href ? safeNavigationUrl(item.href) : null
   return <article className="information-card">
     <span className="card-index">0{index + 1}</span><h2>{item.title}</h2><p>{item.description}</p>
-    {item.href && <a className="text-link" href={item.href} target={pageKey === 'podcasts' ? '_blank' : undefined} rel={pageKey === 'podcasts' ? 'noreferrer' : undefined}>{item.label ?? 'Learn more'} ↗</a>}
-    {item.label && !item.href && <span className="coming-soon">{item.label}</span>}
+    {href && <a className="text-link" href={href} target={pageKey === 'podcasts' ? '_blank' : undefined} rel={pageKey === 'podcasts' ? 'noopener noreferrer' : undefined}>{item.label ?? 'Learn more'} ↗</a>}
+    {item.label && !href && <span className="coming-soon">{item.label}</span>}
   </article>
 }
 

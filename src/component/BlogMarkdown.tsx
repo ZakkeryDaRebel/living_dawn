@@ -1,13 +1,5 @@
 import type { ReactNode } from 'react'
-
-function safeLink(value: string): string | null {
-  try {
-    const url = new URL(value)
-    return ['https:', 'http:', 'mailto:'].includes(url.protocol) ? url.toString() : null
-  } catch {
-    return null
-  }
-}
+import { safeNavigationUrl } from './safeUrl'
 
 function inlineMarkdown(text: string): ReactNode[] {
   const token = /\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*]+)\*|_([^_]+)_|`([^`]+)`/g
@@ -18,8 +10,8 @@ function inlineMarkdown(text: string): ReactNode[] {
   while ((match = token.exec(text)) !== null) {
     if (match.index > lastIndex) result.push(text.slice(lastIndex, match.index))
     if (match[1] !== undefined) {
-      const href = safeLink(match[2])
-      result.push(href ? <a key={key++} href={href} rel="noreferrer">{match[1]}</a> : match[1])
+      const href = safeNavigationUrl(match[2], true)
+      result.push(href ? <a key={key++} href={href} rel="noopener noreferrer">{match[1]}</a> : match[1])
     } else if (match[3] !== undefined || match[4] !== undefined) {
       result.push(<strong key={key++}>{match[3] ?? match[4]}</strong>)
     } else if (match[5] !== undefined || match[6] !== undefined) {

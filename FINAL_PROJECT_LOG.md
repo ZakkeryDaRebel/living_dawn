@@ -13,9 +13,9 @@
 | 12/4  | Set up development project with fake data, added delete account and cancel bookings, and more tests                  | 2.5   |
 | 12/5  | Update color scheme, add logo, front end changes with calandar, offers, and photo carosuel with tests                | 4     |
 | 12/7  | Learn diff between migrations and edge functions, fix and add tests, admin dashboard, blog posting and embedding     | 4     |
-| 12/8  | Code cleanup, adjust content to correct buisness concepts, add tests, front page photo, RAG system, prepare for demo | 3     |
+| 12/8  | Code cleanup, adjust content to correct buisness concepts, add tests, front page photo, RAG system, prepare for demo | 3.5   |
 
-## Total: 27 hr 30 min / 30 hr
+## Total: 28 hr 0 min / 30 hr
 
 # Final Project Report
 
@@ -57,7 +57,7 @@ This was also one of the first projects I've used AI a lot to work on it, so it 
 
 ### Failover strategy
 
-At the moment, there is no failover strategy. So this is definetely something that I should look into adding.
+At the moment, there is no failover strategy. So this is definetely something that I should look into adding. Looking into it more, turns out that there is an automatic backup if you are paying for it.
 
 ### Scaling
 

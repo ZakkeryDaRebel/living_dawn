@@ -38,7 +38,29 @@ import type {
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? publicConfig.SUPABASE_URL).replace(/\/$/, '')
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? publicConfig.SUPABASE_PUBLISHABLE_KEY
 
+async function retryTransientRead(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
+  if (method.toUpperCase() !== 'GET') return fetch(input, init)
+  const sourceSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined)
+
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const requestInput = input instanceof Request ? input.clone() : input
+      const signal = sourceSignal
+        ? AbortSignal.any([sourceSignal, AbortSignal.timeout(12_000)])
+        : AbortSignal.timeout(12_000)
+      const response = await fetch(requestInput, { ...init, signal })
+      if (![502, 503, 504].includes(response.status) || attempt >= 2) return response
+      await response.body?.cancel()
+    } catch (error) {
+      if (sourceSignal?.aborted || attempt >= 2) throw error
+    }
+    await new Promise((resolve) => setTimeout(resolve, (150 * 2 ** attempt) + Math.random() * 100))
+  }
+}
+
 const defaultClient = createClient(supabaseUrl, publishableKey, {
+  global: { fetch: retryTransientRead },
   auth: {
     autoRefreshToken: true,
     detectSessionInUrl: true,
@@ -46,6 +68,30 @@ const defaultClient = createClient(supabaseUrl, publishableKey, {
     persistSession: true,
   },
 })
+
+const publicReadCache = new Map<string, { token: object; expiresAt: number; value: Promise<unknown> }>()
+
+function cachedPublicRead<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
+  const cached = publicReadCache.get(key)
+  if (cached && cached.expiresAt > Date.now()) return cached.value.then((value) => structuredClone(value) as T)
+  const token = {}
+  const value = load().catch((error: unknown) => {
+    if (publicReadCache.get(key)?.token === token) publicReadCache.delete(key)
+    throw error
+  })
+  publicReadCache.set(key, { token, expiresAt: Date.now() + ttlMs, value })
+  return value.then((result) => structuredClone(result))
+}
+
+function invalidatePublicRead(key: string): void {
+  publicReadCache.delete(key)
+}
+
+function invalidatePublicReadsMatching(prefix: string): void {
+  for (const key of publicReadCache.keys()) {
+    if (key.startsWith(prefix)) publicReadCache.delete(key)
+  }
+}
 
 function groupByServiceId<T extends { service_id: string }>(items: T[]): Map<string, T[]> {
   const grouped = new Map<string, T[]>()
@@ -100,6 +146,11 @@ export class SupabaseService extends Service {
 
   async getServices(): Promise<ServiceListing[]> {
     if (!this.isConfigured()) return getDemoServices()
+    if (this.supabase === defaultClient) return cachedPublicRead('public-services', 15_000, () => this.loadPublicServices())
+    return this.loadPublicServices()
+  }
+
+  private async loadPublicServices(): Promise<ServiceListing[]> {
     const [servicesResult, sessionsResult, availabilityResult, coaches] = await Promise.all([
       this.supabase.from('services')
         .select('id,coach_id,name,short_description,service_type,category,base_price_cents,currency,duration_minutes,service_image_paths')
@@ -136,12 +187,22 @@ export class SupabaseService extends Service {
         event: '*',
         schema: 'public',
         table: 'sessions',
-      }, callback)
+      }, () => {
+        invalidatePublicRead('public-services')
+        invalidatePublicReadsMatching('appointment-availability:')
+        callback()
+      })
       .subscribe()
     return () => { void this.supabase.removeChannel(channel) }
   }
 
   async getPublicAppointmentAvailability(serviceId: string, fromDate: string, throughDate: string): Promise<AppointmentSlot[]> {
+    const key = `appointment-availability:${serviceId}:${fromDate}:${throughDate}`
+    if (this.supabase === defaultClient) return cachedPublicRead(key, 10_000, () => this.loadPublicAppointmentAvailability(serviceId, fromDate, throughDate))
+    return this.loadPublicAppointmentAvailability(serviceId, fromDate, throughDate)
+  }
+
+  private async loadPublicAppointmentAvailability(serviceId: string, fromDate: string, throughDate: string): Promise<AppointmentSlot[]> {
     const { data, error } = await this.supabase.rpc('get_public_appointment_availability', {
       requested_service_id: serviceId,
       requested_start_date: fromDate,
@@ -322,6 +383,11 @@ export class SupabaseService extends Service {
 
   async getPublishedPodcasts(): Promise<PodcastEpisode[]> {
     if (!this.isConfigured()) return []
+    if (this.supabase === defaultClient) return cachedPublicRead('published-podcasts', 60_000, () => this.loadPublishedPodcasts())
+    return this.loadPublishedPodcasts()
+  }
+
+  private async loadPublishedPodcasts(): Promise<PodcastEpisode[]> {
     const { data, error } = await this.supabase.from('podcast_episodes')
       .select('id,title,description,audio_url,published_at,duration_seconds')
       .not('published_at', 'is', null).lte('published_at', new Date().toISOString())
@@ -332,6 +398,11 @@ export class SupabaseService extends Service {
 
   async getPublishedSiteContent(pageKey: SiteContentPage): Promise<SiteContentBlock[]> {
     if (!this.isConfigured()) return []
+    if (this.supabase === defaultClient) return cachedPublicRead(`published-site-content:${pageKey}`, 60_000, () => this.loadPublishedSiteContent(pageKey))
+    return this.loadPublishedSiteContent(pageKey)
+  }
+
+  private async loadPublishedSiteContent(pageKey: SiteContentPage): Promise<SiteContentBlock[]> {
     const { data, error } = await this.supabase.from('site_content')
       .select('id,page_key,content_key,section_key,eyebrow,accent_text,title,body,sort_order')
       .eq('page_key', pageKey).eq('is_published', true).order('sort_order')
@@ -354,6 +425,11 @@ export class SupabaseService extends Service {
 
   async getActiveCoaches(): Promise<CoachProfile[]> {
     if (!this.isConfigured()) return []
+    if (this.supabase === defaultClient) return cachedPublicRead('active-coaches', 60_000, () => this.loadActiveCoaches())
+    return this.loadActiveCoaches()
+  }
+
+  private async loadActiveCoaches(): Promise<CoachProfile[]> {
     const { data, error } = await this.supabase.from('public_coaches')
       .select('profile_id,full_name,bio,credentials,specialties,profile_image_url').order('full_name')
     if (error) throw error
@@ -422,6 +498,8 @@ export class SupabaseService extends Service {
       requested_transfer_to: transferTo,
     })
     if (error) throw error
+    invalidatePublicRead('active-coaches')
+    invalidatePublicRead('public-services')
     return (data?.[0] as { deleted_services: number; preserved_services: number } | undefined)
       ?? { deleted_services: 0, preserved_services: 0 }
   }
@@ -436,6 +514,8 @@ export class SupabaseService extends Service {
       requested_profile_image_url: profile.profile_image_url,
     })
     if (error) throw error
+    invalidatePublicRead('active-coaches')
+    invalidatePublicRead('public-services')
   }
 
   async getAdminBlogPosts(): Promise<AdminBlogPost[]> {
@@ -457,6 +537,8 @@ export class SupabaseService extends Service {
       requested_status: input.status,
     })
     if (error) throw error
+    invalidatePublicRead('published-blog-posts')
+    invalidatePublicReadsMatching('published-blog-post:')
     return { id: String(id), embeddingError: await this.generateAdminBlogEmbeddings(String(id)) }
   }
 
@@ -471,6 +553,11 @@ export class SupabaseService extends Service {
   }
 
   async getPublishedBlogPosts(): Promise<BlogPostPreview[]> {
+    if (this.supabase === defaultClient) return cachedPublicRead('published-blog-posts', 15_000, () => this.loadPublishedBlogPosts())
+    return this.loadPublishedBlogPosts()
+  }
+
+  private async loadPublishedBlogPosts(): Promise<BlogPostPreview[]> {
     const { data, error } = await this.supabase.from('blog_posts')
       .select('id,slug,title,excerpt,cover_image_url,published_at')
       .eq('status', 'published').lte('published_at', new Date().toISOString())
@@ -480,6 +567,11 @@ export class SupabaseService extends Service {
   }
 
   async getPublishedBlogPost(slug: string): Promise<BlogPost | null> {
+    if (this.supabase === defaultClient) return cachedPublicRead(`published-blog-post:${slug}`, 15_000, () => this.loadPublishedBlogPost(slug))
+    return this.loadPublishedBlogPost(slug)
+  }
+
+  private async loadPublishedBlogPost(slug: string): Promise<BlogPost | null> {
     const { data, error } = await this.supabase.from('blog_posts')
       .select('id,slug,title,excerpt,body_markdown,cover_image_url,published_at')
       .eq('slug', slug).eq('status', 'published').lte('published_at', new Date().toISOString()).maybeSingle()
@@ -546,12 +638,14 @@ export class SupabaseService extends Service {
       ...service, service_image_paths: [], coach_id: coachId,
     }).select('id').single()
     if (error) throw error
+    invalidatePublicRead('public-services')
     return data.id as string
   }
 
   async updateManagedService(serviceId: string, changes: Partial<Omit<ServiceListing, 'photos' | 'sessions'>>): Promise<void> {
     const { error } = await this.supabase.from('services').update(changes).eq('id', serviceId)
     if (error) throw error
+    invalidatePublicRead('public-services')
   }
 
   async uploadManagedServiceImages(serviceId: string, files: File[]): Promise<void> {
@@ -572,6 +666,7 @@ export class SupabaseService extends Service {
       const { error } = await this.supabase.from('services')
         .update({ service_image_paths: [...existing, ...uploaded] }).eq('id', serviceId)
       if (error) throw error
+      invalidatePublicRead('public-services')
     } catch (error) {
       if (uploaded.length) await this.supabase.storage.from(serviceImageBucket).remove(uploaded)
       throw error
@@ -587,6 +682,7 @@ export class SupabaseService extends Service {
     const { error: updateError } = await this.supabase.from('services')
       .update({ service_image_paths: paths.filter((item) => item !== path) }).eq('id', serviceId)
     if (updateError) throw updateError
+    invalidatePublicRead('public-services')
     const { error } = await this.supabase.storage.from(serviceImageBucket).remove([path])
     if (error) throw error
   }
@@ -594,37 +690,46 @@ export class SupabaseService extends Service {
   async createManagedSession(session: Omit<Session, 'id' | 'status'> & { status?: Session['status']; price_override_cents?: number | null }): Promise<void> {
     const { error } = await this.supabase.from('sessions').insert(session)
     if (error) throw error
+    invalidatePublicRead('public-services')
+    invalidatePublicReadsMatching('appointment-availability:')
   }
 
   async updateManagedSession(sessionId: string, changes: Partial<Session> & { price_override_cents?: number | null }): Promise<void> {
     const { error } = await this.supabase.from('sessions').update(changes).eq('id', sessionId)
     if (error) throw error
+    invalidatePublicRead('public-services')
+    invalidatePublicReadsMatching('appointment-availability:')
   }
 
   async createWeeklyAvailability(hours: Omit<WeeklyAvailability, 'id'>): Promise<void> {
     const { error } = await this.supabase.from('coach_weekly_availability').insert(hours)
     if (error) throw error
+    invalidatePublicReadsMatching('appointment-availability:')
   }
 
   async updateWeeklyAvailability(id: string, changes: Partial<WeeklyAvailability>): Promise<void> {
     const { error } = await this.supabase.from('coach_weekly_availability').update(changes).eq('id', id)
     if (error) throw error
+    invalidatePublicReadsMatching('appointment-availability:')
   }
 
   async deleteWeeklyAvailability(id: string): Promise<void> {
     const { error } = await this.supabase.from('coach_weekly_availability').delete().eq('id', id)
     if (error) throw error
+    invalidatePublicReadsMatching('appointment-availability:')
   }
 
   async createAvailabilityOverrides(overrides: Omit<AvailabilityOverride, 'id'>[]): Promise<void> {
     if (!overrides.length) return
     const { error } = await this.supabase.from('coach_availability_overrides').insert(overrides)
     if (error) throw error
+    invalidatePublicReadsMatching('appointment-availability:')
   }
 
   async deleteAvailabilityOverride(id: string): Promise<void> {
     const { error } = await this.supabase.from('coach_availability_overrides').delete().eq('id', id)
     if (error) throw error
+    invalidatePublicReadsMatching('appointment-availability:')
   }
 
   async reserveSession(sessionId: string, extraAttendees = 0, method: 'stripe_card' | 'venmo' | 'cash' = 'cash'): Promise<void> {
@@ -636,6 +741,7 @@ export class SupabaseService extends Service {
       requested_method: method,
     })
     if (error) throw error
+    invalidatePublicRead('public-services')
   }
 
   async reserveAppointment(serviceId: string, localDate: string, startsAt: string): Promise<void> {
@@ -647,6 +753,8 @@ export class SupabaseService extends Service {
       requested_starts_at: startsAt,
     })
     if (error) throw error
+    invalidatePublicRead('public-services')
+    invalidatePublicReadsMatching('appointment-availability:')
   }
 }
 

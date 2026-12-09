@@ -1,11 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { createOpenAiEmbeddings } from '../_shared/openAiEmbeddings.ts'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
+import { corsPreflight, isAllowedOrigin, jsonResponse, readJsonBody } from '../_shared/http.ts'
 const fallbackAnswer = 'I couldn’t find enough reliable information about that on the Living Dawn website.'
 
 type PublicSourceType = 'service' | 'session' | 'podcast' | 'coach' | 'site_page'
@@ -36,13 +31,6 @@ type ExistingIndexRow = {
   embedding: unknown
 }
 
-function response(status: number, body: Record<string, unknown>) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  })
-}
-
 function defaultKeyFromJson(name: string): string | undefined {
   const value = Deno.env.get(name)
   if (!value) return undefined
@@ -61,14 +49,19 @@ function indexKey(type: string, id: string, chunkIndex: number): string {
   return `${sourceKey(type, id)}:${chunkIndex}`
 }
 
-async function requestFingerprint(request: Request): Promise<string> {
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-  const address = request.headers.get('cf-connecting-ip')
-    ?? request.headers.get('x-real-ip')
-    ?? forwarded
-    ?? 'unknown-client'
+async function requestFingerprint(request: Request, hmacSecret: string): Promise<string> {
+  // Trust only the edge platform's client-IP header, never caller-supplied
+  // forwarding headers. If unavailable, anonymous callers share one bucket.
+  const address = request.headers.get('cf-connecting-ip') ?? 'unknown-client'
   const bytes = new TextEncoder().encode(`${address}|${request.headers.get('user-agent') ?? ''}`)
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(hmacSecret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
+  const digest = await crypto.subtle.sign('HMAC', key, bytes)
   return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, '0')).join('')
 }
 
@@ -241,26 +234,32 @@ function groupEvidence(rows: Record<string, unknown>[], minimumSimilarity: numbe
 }
 
 Deno.serve(async (request: Request) => {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
-  if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' })
+  if (request.method === 'OPTIONS') return corsPreflight(request)
+  if (!isAllowedOrigin(request.headers.get('Origin'))) return jsonResponse(request, 403, { error: 'This website origin is not allowed.' })
+  if (request.method !== 'POST') return jsonResponse(request, 405, { error: 'Method not allowed.' })
 
-  const payload = await request.json().catch(() => null)
+  const body = await readJsonBody(request, 8_192)
+  if (!body.ok) return jsonResponse(request, body.tooLarge ? 413 : 400, { error: body.tooLarge ? 'The request is too large.' : 'Send a valid JSON question.' })
+  const payload = body.value as { question?: unknown } | null
   const question = typeof payload?.question === 'string' ? payload.question.trim() : ''
-  if (!question || question.length > 1000) return response(400, { error: 'Ask a question using 1 to 1,000 characters.' })
+  if (!question || question.length > 1000) return jsonResponse(request, 400, { error: 'Ask a question using 1 to 1,000 characters.' })
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
   const serviceRoleKey = defaultKeyFromJson('SUPABASE_SECRET_KEYS') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   const openAiApiKey = Deno.env.get('OPENAI_API_KEY')
   if (!supabaseUrl || !serviceRoleKey || !openAiApiKey) {
-    return response(500, { error: 'Ask Living Dawn is not configured. Check the Supabase Edge Function secrets.' })
+    return jsonResponse(request, 500, { error: 'Ask Living Dawn is not configured.' })
   }
 
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } })
   try {
-    const fingerprint = await requestFingerprint(request)
+    const fingerprint = await requestFingerprint(request, serviceRoleKey)
     const { data: allowed, error: limitError } = await admin.rpc('consume_living_dawn_rag_limit', { requested_fingerprint: fingerprint })
     if (limitError) throw new Error('The question limit could not be checked.')
-    if (!allowed) return response(429, { error: 'Please wait a little before asking another question.' })
+    if (!allowed) {
+      console.warn('security_event', JSON.stringify({ event: 'edge_rate_limit_reached', function: 'ask-living-dawn' }))
+      return jsonResponse(request, 429, { error: 'Please wait a little before asking another question.' })
+    }
 
     const siteUrl = (Deno.env.get('PUBLIC_SITE_URL') ?? '').replace(/\/$/, '')
     const sources = await loadCurrentSources(admin, siteUrl)
@@ -286,11 +285,12 @@ Deno.serve(async (request: Request) => {
     const configuredThreshold = Number(Deno.env.get('RAG_MIN_SIMILARITY') ?? '0.32')
     const minimumSimilarity = Number.isFinite(configuredThreshold) ? Math.max(0, Math.min(1, configuredThreshold)) : 0.32
     const evidence = groupEvidence((matches ?? []) as Record<string, unknown>[], minimumSimilarity)
-    if (!evidence.length) return response(200, { answer: fallbackAnswer, sources: [], fallback: true })
+    if (!evidence.length) return jsonResponse(request, 200, { answer: fallbackAnswer, sources: [], fallback: true })
 
     const context = evidence.map((item, index) => `[${index + 1}] ${item.source_title}\n${item.content}`).join('\n\n')
     const completion = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
+      signal: AbortSignal.timeout(20_000),
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openAiApiKey}` },
       body: JSON.stringify({
         model: Deno.env.get('RAG_CHAT_MODEL') ?? 'gpt-4o-mini',
@@ -310,16 +310,16 @@ Deno.serve(async (request: Request) => {
     const answer = completionData.choices?.[0]?.message?.content?.trim() ?? ''
     const citations = [...answer.matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1]))
     if (!answer || answer === 'INSUFFICIENT_EVIDENCE' || !citations.length || citations.some((citation) => citation < 1 || citation > evidence.length)) {
-      return response(200, { answer: fallbackAnswer, sources: [], fallback: true })
+      return jsonResponse(request, 200, { answer: fallbackAnswer, sources: [], fallback: true })
     }
     const citedIndexes = [...new Set(citations)].sort((a, b) => a - b)
     const citedSources = citedIndexes.map((index) => evidence[index - 1])
-    return response(200, {
+    return jsonResponse(request, 200, {
       answer,
       sources: citedSources.map((source) => ({ title: source.source_title, url: source.source_url, type: source.source_type })),
       fallback: false,
     })
   } catch {
-    return response(502, { error: 'Living Dawn could not prepare an answer right now. Please try again.' })
+    return jsonResponse(request, 502, { error: 'Living Dawn could not prepare an answer right now. Please try again.' })
   }
 })

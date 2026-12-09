@@ -4,6 +4,7 @@ export async function createOpenAiEmbeddings(input: string[], apiKey: string): P
     const batch = input.slice(start, start + 64)
     const result = await fetch('https://api.openai.com/v1/embeddings', {
       method: 'POST',
+      signal: AbortSignal.timeout(20_000),
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
