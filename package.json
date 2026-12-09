@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "jest --runInBand",
+    "test:edge": "jest --runInBand tests/edge",
     "test:e2e": "playwright test",
     "test:e2e:preview": "playwright test --config=playwright.preview.config.ts",
     "test:all": "npm test && npm run test:e2e && npm run test:e2e:preview"
