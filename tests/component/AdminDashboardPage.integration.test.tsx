@@ -33,6 +33,13 @@ const businessData: AdminDashboardData = {
   ],
 }
 
+const emptyBusinessData: AdminDashboardData = {
+  metrics: { registered_customers: 0, registrations_7d: 0, deletions_7d: 0, registrations_month: 0, deletions_month: 0 },
+  monthlyRevenue: [],
+  pendingPayments: [],
+  users: [],
+}
+
 function renderAdmin(data = businessData, isAdmin = true, initialPosts: AdminBlogPost[] = []) {
   let view: AdminDashboardView
   let posts = initialPosts
@@ -84,6 +91,15 @@ describe('AdminDashboardPage', () => {
     expect(screen.getAllByText('Coach')).toHaveLength(2)
     expect(screen.queryByText('customer-1')).not.toBeInTheDocument()
     expect(screen.queryByText('admin@test.local')).not.toBeInTheDocument()
+  })
+
+  it('shows helpful empty states when there is no revenue, no pending payment, or no user to manage', async () => {
+    renderAdmin(emptyBusinessData)
+
+    expect(await screen.findByRole('heading', { name: 'Registration overview' })).toBeInTheDocument()
+    expect(screen.getByText('No completed revenue recorded in the past 12 months.')).toBeInTheDocument()
+    expect(screen.getByText('There are no pending payments.')).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: '' }).querySelector('tbody')).toBeEmptyDOMElement()
   })
 
   it('requires a disposition, transfer target, and typed phrase before deactivating a coach', async () => {
