@@ -3,7 +3,7 @@ import { defaultAdminPresenterFactory, type AdminPresenterFactory } from '../pre
 import type { AdminBlogPost, AdminCoachProfile, AdminDashboardData, BlogPostInput, CoachServiceDisposition } from '../model/types'
 import { useUserInfo } from './userInfo/UserInfoHooks'
 import { BlogMarkdown } from './BlogMarkdown'
-import { formatCurrency, formatDateTime } from './formatters'
+import { formatCurrency, formatDate, formatDateTime } from './formatters'
 
 const emptyData: AdminDashboardData = {
   metrics: { registered_customers: 0, registrations_7d: 0, deletions_7d: 0, registrations_month: 0, deletions_month: 0 },
@@ -13,7 +13,7 @@ const emptyData: AdminDashboardData = {
 }
 
 function dateLabel(value: string): string {
-  return new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(new Date(`${value.slice(0, 7)}-01T12:00:00`))
+  return formatDate(new Date(`${value.slice(0, 7)}-01T12:00:00`), { month: 'long', year: 'numeric' })
 }
 
 function slugify(value: string): string {

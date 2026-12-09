@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ManagementPage } from '../../src/component/ManagementPage'
 import type { AvailabilityOverride, CoachProfile, ManagerAccess, ManagerDashboardData, ManagedSessionBooking, ServiceListing, Session, WeeklyAvailability } from '../../src/model/types'
-import type { ManagementPageView, ManagementPresenter } from '../../src/presenter/ManagementPresenter'
+import { groupManagedSessionBookings, type ManagementPageView, type ManagementPresenter } from '../../src/presenter/ManagementPresenter'
 
 const service: ServiceListing = {
   id: 'service-1', coach_id: 'coach-1', name: 'Slow Flow Yoga', short_description: 'Gentle movement',
@@ -42,6 +42,7 @@ function renderManager(access = coachAccess, managerDashboard = dashboard) {
     view.showCoachOptions([coach])
     view.showSelectedCoach('coach-1')
     view.showDashboard(managerDashboard)
+    view.showBookingSessions(groupManagedSessionBookings(managerDashboard.sessionBookings ?? []))
     view.showBusy(false)
     return actions as unknown as ManagementPresenter
   })

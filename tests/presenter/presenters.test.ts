@@ -279,7 +279,7 @@ describe('AccountPresenter', () => {
     verify(backend.getCurrentUserEmail()).once()
     verify(backend.getMyBookings()).never()
     verify(view.showEmail(null)).once()
-    verify(view.showBookings(deepEqual([]))).once()
+    verify(view.showBookings(deepEqual({ upcoming: [], past: [] }))).once()
 
     const failedBackend = mock<SupabaseService>()
     const failedView = mock<AccountPageView>()

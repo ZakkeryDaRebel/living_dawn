@@ -6,19 +6,19 @@ import {
   type ServiceFormInput,
   type SessionFormInput,
   type WeeklyHoursFormInput,
+  type ManagedBookingSession,
 } from '../presenter/ManagementPresenter'
 import type {
   AvailabilityOverride,
   CoachProfile,
   ManagerAccess,
   ManagerDashboardData,
-  ManagedSessionBooking,
   ServiceListing,
   Session,
   WeeklyAvailability,
 } from '../model/types'
 import { emptyManagerDashboard, serviceCategories } from '../model/types'
-import { formatDateTime } from './formatters'
+import { formatDate, formatDateTime, formatTime } from './formatters'
 
 type TabKey = 'services' | 'sessions' | 'bookings' | 'hours'
 const emptyService: ServiceFormInput = { name: '', description: '', type: 'group_class', category: 'other', price: '', duration: '60', published: false, active: true }
@@ -39,6 +39,7 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
   const [coaches, setCoaches] = useState<CoachProfile[]>([])
   const [coachId, setCoachId] = useState('')
   const [data, setData] = useState<ManagerDashboardData>(emptyManagerDashboard)
+  const [bookingSessions, setBookingSessions] = useState<ManagedBookingSession[]>([])
   const [tab, setTab] = useState<TabKey>('services')
   const [busy, setBusy] = useState(true)
   const [message, setMessage] = useState('')
@@ -71,6 +72,7 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
     showCoachOptions: setCoaches,
     showSelectedCoach: setCoachId,
     showDashboard: setData,
+    showBookingSessions: setBookingSessions,
     showBusy: setBusy,
     showMessage: setMessage,
     showError: setError,
@@ -78,21 +80,6 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
 
   useEffect(() => presenter.initialize(), [presenter])
 
-  const bookingSessions = useMemo(() => {
-    const grouped = new Map<string, { id: string; serviceName: string; startsAt: string; bookingCount: number; rows: ManagedSessionBooking[] }>()
-    for (const booking of data.sessionBookings ?? []) {
-      const existing = grouped.get(booking.session_id)
-      if (existing) existing.rows.push(booking)
-      else grouped.set(booking.session_id, {
-        id: booking.session_id,
-        serviceName: booking.service_name,
-        startsAt: booking.starts_at,
-        bookingCount: booking.booking_count,
-        rows: [booking],
-      })
-    }
-    return [...grouped.values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-  }, [data.sessionBookings])
   const selectedBookingSession = bookingSessions.find((session) => session.id === selectedBookingSessionId)
 
   function beginServiceEdit(service: ServiceListing) {
@@ -269,7 +256,7 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
             {selectedBookingSession ? <>
               <div className="manager-booking-session-heading">
                 <h3>{selectedBookingSession.serviceName}</h3>
-                <p>{formatDateTime(selectedBookingSession.startsAt)} – {new Intl.DateTimeFormat('en-US', { timeStyle: 'short' }).format(new Date(selectedBookingSession.rows[0].ends_at))}</p>
+                <p>{formatDateTime(selectedBookingSession.startsAt)} – {formatTime(selectedBookingSession.rows[0].ends_at)}</p>
                 {selectedBookingSession.rows[0].location && <p>{selectedBookingSession.rows[0].location}</p>}
                 <p>{selectedBookingSession.bookingCount} confirmed {selectedBookingSession.bookingCount === 1 ? 'booking' : 'bookings'}</p>
               </div>
@@ -312,7 +299,7 @@ export function ManagementPage({ presenterFactory = defaultManagementPresenterFa
             <button className="button button-dark" type="submit" disabled={busy}>Save calendar change</button>
           </form>
           <div className="override-list">{!data.overrides.length ? <p className="manager-empty">No temporary schedule changes.</p> : data.overrides.map((override) => <div className="override-row" key={override.id}>
-            <span><strong>{new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${override.local_date}T00:00:00Z`))}</strong><small>{override.override_type.replaceAll('_', ' ')}{override.start_local_time ? ` · ${override.start_local_time.slice(0, 5)}–${override.end_local_time?.slice(0, 5)}` : ''}</small></span>
+            <span><strong>{formatDate(`${override.local_date}T00:00:00Z`, { dateStyle: 'medium', timeZone: 'UTC' })}</strong><small>{override.override_type.replaceAll('_', ' ')}{override.start_local_time ? ` · ${override.start_local_time.slice(0, 5)}–${override.end_local_time?.slice(0, 5)}` : ''}</small></span>
             <button className="text-button" type="button" disabled={busy} onClick={() => void presenter.deleteOverride(override.id)}>Remove</button>
           </div>)}</div>
           <p className="manager-help availability-note">Availability is stored separately from sessions. If a time-off change affects a session already on the calendar, update or cancel that session in the Sessions tab.</p>

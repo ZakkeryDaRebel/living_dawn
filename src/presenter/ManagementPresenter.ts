@@ -7,6 +7,7 @@ import type {
   CoachProfile,
   ManagerAccess,
   ManagerDashboardData,
+  ManagedSessionBooking,
   ServiceListing,
   ServiceCategory,
   Session,
@@ -20,8 +21,33 @@ export interface ManagementPageView extends View {
   showCoachOptions(coaches: CoachProfile[]): void
   showSelectedCoach(coachId: string): void
   showDashboard(data: ManagerDashboardData): void
+  showBookingSessions(sessions: ManagedBookingSession[]): void
   showBusy(busy: boolean): void
   showMessage(message: string): void
+}
+
+export type ManagedBookingSession = {
+  id: string
+  serviceName: string
+  startsAt: string
+  bookingCount: number
+  rows: ManagedSessionBooking[]
+}
+
+export function groupManagedSessionBookings(rows: ManagedSessionBooking[] = []): ManagedBookingSession[] {
+  const grouped = new Map<string, ManagedBookingSession>()
+  for (const booking of rows) {
+    const existing = grouped.get(booking.session_id)
+    if (existing) existing.rows.push(booking)
+    else grouped.set(booking.session_id, {
+      id: booking.session_id,
+      serviceName: booking.service_name,
+      startsAt: booking.starts_at,
+      bookingCount: booking.booking_count,
+      rows: [booking],
+    })
+  }
+  return [...grouped.values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt))
 }
 
 export type ServiceFormInput = {
@@ -111,6 +137,7 @@ export class ManagementPresenter extends Presenter<ManagementPageView, Managemen
         this.dashboard = emptyManagerDashboard
         this.view.showSelectedCoach('')
         this.view.showDashboard(this.dashboard)
+        this.view.showBookingSessions([])
         return
       }
 
@@ -129,6 +156,7 @@ export class ManagementPresenter extends Presenter<ManagementPageView, Managemen
         ? await this.service.getManagerDashboard(this.selectedCoachId)
         : emptyManagerDashboard
       this.view.showDashboard(this.dashboard)
+      this.view.showBookingSessions(groupManagedSessionBookings(this.dashboard.sessionBookings ?? []))
     }, () => this.view.showBusy(false), 'Coach Studio')
   }
 

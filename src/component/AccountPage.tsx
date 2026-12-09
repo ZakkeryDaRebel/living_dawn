@@ -1,32 +1,22 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { defaultAccountPresenterFactory, type AccountPresenterFactory } from '../presenter/AccountPresenter'
+import { defaultAccountPresenterFactory, type AccountBookingSections, type AccountPresenterFactory } from '../presenter/AccountPresenter'
 import type { AccountProfile, Booking } from '../model/types'
 import { useSupabaseConnection } from './userInfo/UserInfoHooks'
 import { deleteAccountPhrase } from '../../supabase/functions/_shared/deleteAccountConfirmation'
-import { formatCurrency } from './formatters'
+import { formatCurrency, formatDate } from './formatters'
 
 type AuthMode = 'sign-in' | 'sign-up' | 'magic-link' | 'forgot-password'
 
-function currentTimeMillis(): number {
-  return Date.now()
-}
-
-function isUpcomingBooking(booking: Booking, now: number): boolean {
-  return (booking.status === 'confirmed'
-    || (booking.status === 'pending_payment' && (!booking.hold_expires_at || new Date(booking.hold_expires_at).getTime() > now)))
-    && Boolean(booking.session && new Date(booking.session.starts_at).getTime() > now)
-}
-
-function BookingRows({ bookings, cancellingBookingId, disabled, now, onCancel }: {
+function BookingRows({ bookings, cancellingBookingId, disabled, canCancel, onCancel }: {
   bookings: Booking[]
   cancellingBookingId: string | null
   disabled: boolean
-  now: number
+  canCancel: boolean
   onCancel: (bookingId: string) => void
 }) {
   return <div className="booking-list">{bookings.map((booking) => <article className="booking-row" key={booking.id}>
-    <div><p className="service-type">{booking.status.replaceAll('_', ' ')}</p><h3>{booking.session?.service?.name ?? 'Session'}</h3><p>{booking.session ? new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(booking.session.starts_at)) : 'Time to be confirmed'}</p>
-      {isUpcomingBooking(booking, now) && <button className="text-button danger-link" type="button" disabled={cancellingBookingId === booking.id || disabled} onClick={() => onCancel(booking.id)}>{cancellingBookingId === booking.id ? 'Cancelling…' : 'Cancel booking'}</button>}
+    <div><p className="service-type">{booking.status.replaceAll('_', ' ')}</p><h3>{booking.session?.service?.name ?? 'Session'}</h3><p>{booking.session ? formatDate(booking.session.starts_at, { dateStyle: 'long', timeStyle: 'short' }) : 'Time to be confirmed'}</p>
+      {canCancel && <button className="text-button danger-link" type="button" disabled={cancellingBookingId === booking.id || disabled} onClick={() => onCancel(booking.id)}>{cancellingBookingId === booking.id ? 'Cancelling…' : 'Cancel booking'}</button>}
     </div>
     <strong>{formatCurrency(booking.total_cents, booking.currency)}</strong>
   </article>)}</div>
@@ -36,8 +26,7 @@ export function AccountPage({ presenterFactory = defaultAccountPresenterFactory 
   const isSupabaseConfigured = useSupabaseConnection()
   const [email, setEmail] = useState<string | null>(null)
   const [profile, setProfile] = useState<AccountProfile | null>(null)
-  const [bookings, setBookings] = useState<Booking[]>([])
-  const [now, setNow] = useState(0)
+  const [bookingSections, setBookingSections] = useState<AccountBookingSections>({ upcoming: [], past: [] })
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -66,7 +55,7 @@ export function AccountPage({ presenterFactory = defaultAccountPresenterFactory 
         setDeletionConfirmation('')
       }
     },
-    showBookings: (nextBookings) => { setBookings(nextBookings); setNow(currentTimeMillis()) },
+    showBookings: setBookingSections,
     showAccountProfile: (nextProfile) => {
       setProfile(nextProfile)
       if (!nextProfile) return
@@ -86,17 +75,7 @@ export function AccountPage({ presenterFactory = defaultAccountPresenterFactory 
   }), [presenterFactory])
 
   useEffect(() => presenter.initialize(), [presenter])
-  useEffect(() => {
-    const timer = setInterval(() => setNow(currentTimeMillis()), 60_000)
-    return () => clearInterval(timer)
-  }, [])
-
-  const upcomingBookings = bookings
-    .filter((booking) => isUpcomingBooking(booking, now))
-    .sort((a, b) => a.session!.starts_at.localeCompare(b.session!.starts_at))
-  const pastBookings = bookings
-    .filter((booking) => !isUpcomingBooking(booking, now))
-    .sort((a, b) => (b.session?.starts_at ?? '').localeCompare(a.session?.starts_at ?? ''))
+  const { upcoming: upcomingBookings, past: pastBookings } = bookingSections
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -141,10 +120,10 @@ export function AccountPage({ presenterFactory = defaultAccountPresenterFactory 
       </div> : email ? <div className="account-card">
         <div className="account-heading"><div><p className="service-type">SIGNED IN AS {email}</p><h2>Welcome, {profile?.full_name || email}</h2></div><button className="text-button" type="button" onClick={() => void presenter.signOut()}>Sign out</button></div>
         <h3 className="subheading">Your bookings</h3>
-        {loading ? <p className="loading-state">Loading your account…</p> : upcomingBookings.length ? <BookingRows bookings={upcomingBookings} cancellingBookingId={cancellingBookingId} disabled={deletingAccount} now={now} onCancel={(bookingId) => void presenter.cancelBooking(bookingId)} /> : <div className="empty-state compact"><h3>No upcoming bookings.</h3><p>When you’re ready, we’ll save your spot here.</p><a className="text-link" href="#services">Browse the calendar →</a></div>}
+        {loading ? <p className="loading-state">Loading your account…</p> : upcomingBookings.length ? <BookingRows bookings={upcomingBookings} cancellingBookingId={cancellingBookingId} disabled={deletingAccount} canCancel onCancel={(bookingId) => void presenter.cancelBooking(bookingId)} /> : <div className="empty-state compact"><h3>No upcoming bookings.</h3><p>When you’re ready, we’ll save your spot here.</p><a className="text-link" href="#services">Browse the calendar →</a></div>}
         <details className="account-past-bookings">
           <summary>Past bookings ({pastBookings.length})</summary>
-          {loading ? <p className="loading-state">Loading past bookings…</p> : pastBookings.length ? <BookingRows bookings={pastBookings} cancellingBookingId={cancellingBookingId} disabled={deletingAccount} now={now} onCancel={(bookingId) => void presenter.cancelBooking(bookingId)} /> : <p className="account-muted">No past bookings yet.</p>}
+          {loading ? <p className="loading-state">Loading past bookings…</p> : pastBookings.length ? <BookingRows bookings={pastBookings} cancellingBookingId={cancellingBookingId} disabled={deletingAccount} canCancel={false} onCancel={(bookingId) => void presenter.cancelBooking(bookingId)} /> : <p className="account-muted">No past bookings yet.</p>}
         </details>
 
         <section className="account-settings" aria-labelledby="account-settings-heading">

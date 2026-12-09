@@ -10,9 +10,11 @@ export type AccountBackend = ServicePort<SupabaseService,
   'uploadMyCoachProfilePhoto' | 'removeMyCoachProfilePhoto' | 'cancelMyBooking' | 'deleteMyAccount' |
   'signIn' | 'signUp' | 'signInWithGoogle' | 'sendMagicLink' | 'sendPasswordReset' | 'updatePassword' | 'signOut'>
 
+export type AccountBookingSections = { upcoming: Booking[]; past: Booking[] }
+
 export interface AccountPageView extends View {
   showEmail(email: string | null): void
-  showBookings(bookings: Booking[]): void
+  showBookings(sections: AccountBookingSections): void
   showAccountProfile(profile: AccountProfile | null): void
   showLoading(loading: boolean): void
   showProfileSaving(saving: boolean): void
@@ -24,6 +26,8 @@ export interface AccountPageView extends View {
 }
 
 export class AccountPresenter extends Presenter<AccountPageView, AccountBackend> {
+  private bookings: Booking[] = []
+
   constructor(view: AccountPageView, serviceFactory: ServiceFactory<AccountBackend> = supabaseServiceFactory) {
     super(view, serviceFactory)
   }
@@ -36,7 +40,8 @@ export class AccountPresenter extends Presenter<AccountPageView, AccountBackend>
         this.view.showMessage('Choose a new password to finish resetting your account.')
       }
       if (event === 'SIGNED_OUT') {
-        this.view.showBookings([])
+        this.bookings = []
+        this.showBookingSections()
         this.view.showAccountProfile(null)
       }
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
@@ -44,7 +49,11 @@ export class AccountPresenter extends Presenter<AccountPageView, AccountBackend>
       }
     })
     void this.load()
-    return unsubscribe
+    const timer = setInterval(() => this.showBookingSections(), 60_000)
+    return () => {
+      unsubscribe()
+      clearInterval(timer)
+    }
   }
 
   async load(): Promise<void> {
@@ -55,7 +64,8 @@ export class AccountPresenter extends Presenter<AccountPageView, AccountBackend>
     this.view.showEmail(email)
     if (email) await this.loadAccountData()
     else {
-      this.view.showBookings([])
+      this.bookings = []
+      this.showBookingSections()
       this.view.showAccountProfile(null)
     }
   }
@@ -75,8 +85,20 @@ export class AccountPresenter extends Presenter<AccountPageView, AccountBackend>
     )
     if (accountData) {
       this.view.showAccountProfile(accountData.profile)
-      this.view.showBookings(accountData.bookings)
+      this.bookings = accountData.bookings
+      this.showBookingSections()
     }
+  }
+
+  private showBookingSections(now = Date.now()): void {
+    const isUpcoming = (booking: Booking): boolean => (booking.status === 'confirmed'
+      || (booking.status === 'pending_payment' && (!booking.hold_expires_at || new Date(booking.hold_expires_at).getTime() > now)))
+      && Boolean(booking.session && new Date(booking.session.starts_at).getTime() > now)
+    const upcoming = this.bookings.filter(isUpcoming)
+      .sort((a, b) => a.session!.starts_at.localeCompare(b.session!.starts_at))
+    const past = this.bookings.filter((booking) => !isUpcoming(booking))
+      .sort((a, b) => (b.session?.starts_at ?? '').localeCompare(a.session?.starts_at ?? ''))
+    this.view.showBookings({ upcoming, past })
   }
 
   async signIn(email: string, password: string): Promise<void> {
@@ -201,7 +223,8 @@ export class AccountPresenter extends Presenter<AccountPageView, AccountBackend>
     await this.doFailureReportingOperation(async () => {
       await this.service.deleteMyAccount(confirmation)
       this.view.showEmail(null)
-      this.view.showBookings([])
+      this.bookings = []
+      this.showBookingSections()
       this.view.showAccountProfile(null)
       this.view.showMessage('Your account has been deleted.')
     }, () => this.view.showDeletingAccount(false), 'your account deletion')
@@ -211,7 +234,8 @@ export class AccountPresenter extends Presenter<AccountPageView, AccountBackend>
     await this.doFailureReportingOperation(async () => {
       await this.service.signOut()
       this.view.showEmail(null)
-      this.view.showBookings([])
+      this.bookings = []
+      this.showBookingSections()
       this.view.showAccountProfile(null)
       this.view.showMessage('You’re signed out.')
     }, undefined, 'sign-out')

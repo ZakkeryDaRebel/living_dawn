@@ -10,7 +10,7 @@ import {
 } from '../presenter/InformationPresenter'
 import { ServicePhotoCarousel } from './ServicePhotoCarousel'
 import { BlogMarkdown } from './BlogMarkdown'
-import { formatCurrency } from './formatters'
+import { formatCurrency, formatDate } from './formatters'
 
 type InformationPageProps = { presenterFactory?: InformationPresenterFactory }
 const logoFallback = '/Living%20Dawn%20Logo.png'
@@ -77,13 +77,13 @@ function InformationPage({ pageKey, presenterFactory = defaultInformationPresent
     {pageKey === 'blog' ? loading ? <p className="loading-state">Gathering the journal…</p> : blogPostLoadingNow ? <p className="loading-state">Opening the journal post…</p> : selectedBlogPost?.slug === blogSlug && blogSlug ? <article className="journal-article">
       <a className="text-link" href="#blog">← Back to the journal</a>
       {selectedBlogPost.cover_image_url && <img className="journal-article-cover" src={selectedBlogPost.cover_image_url} alt="" />}
-      <p className="eyebrow">{selectedBlogPost.published_at && new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(new Date(selectedBlogPost.published_at))}</p>
+      <p className="eyebrow">{selectedBlogPost.published_at && formatDate(selectedBlogPost.published_at, { dateStyle: 'long' })}</p>
       <h2>{selectedBlogPost.title}</h2>
       {selectedBlogPost.excerpt && <p className="journal-article-excerpt">{selectedBlogPost.excerpt}</p>}
       <BlogMarkdown markdown={selectedBlogPost.body_markdown} />
     </article> : blogSlug ? <div className="empty-state compact"><h3>We couldn’t find that journal post.</h3><a className="text-link" href="#blog">Return to the journal →</a></div> : page.blogPosts.length ? <div className="information-grid journal-grid">{page.blogPosts.map((post) => <article className="information-card journal-card" key={post.id}>
       {post.cover_image_url && <img className="journal-card-cover" src={post.cover_image_url} alt="" />}
-      <span className="card-index">{new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(new Date(post.published_at))}</span>
+      <span className="card-index">{formatDate(post.published_at, { dateStyle: 'medium' })}</span>
       <h2>{post.title}</h2><p>{post.excerpt || 'A new reflection from Living Dawn.'}</p>
       <a className="text-link" href={`#blog/${post.slug}`}>Read article →</a>
     </article>)}</div> : <div className="empty-state compact"><h3>New reflections are on their way.</h3><p>Check back for practical ideas and small experiments to make your own.</p></div> : pageKey === 'about' ? <>

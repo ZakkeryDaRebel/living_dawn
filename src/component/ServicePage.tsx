@@ -5,7 +5,7 @@ import {
 } from "../presenter/ServicePresenter";
 import type { AppointmentSlot, ServiceListing, Session } from "../model/types";
 import { useSupabaseConnection } from "./userInfo/UserInfoHooks";
-import { formatCurrency } from "./formatters";
+import { formatCurrency, formatDate, formatTime } from "./formatters";
 
 type SessionListing = { service: ServiceListing; session: Session };
 
@@ -15,14 +15,6 @@ function dateKey(date: Date): string {
 
 function monthKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function formatTime(value: string, timeZone?: string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    ...(timeZone ? { timeZone } : {}),
-  }).format(new Date(value));
 }
 
 function MonthCalendar({
@@ -56,10 +48,10 @@ function MonthCalendar({
     ),
   ];
   while (cells.length % 7 !== 0) cells.push(null);
-  const monthLabel = new Intl.DateTimeFormat("en-US", {
+  const monthLabel = formatDate(month, {
     month: "long",
     year: "numeric",
-  }).format(month);
+  });
 
   return (
     <section className="month-calendar" aria-label={monthLabel}>
@@ -84,7 +76,7 @@ function MonthCalendar({
               key={key}
               type="button"
               disabled={!available}
-              aria-label={`${new Intl.DateTimeFormat("en-US", { dateStyle: "full" }).format(date)}${available ? `, ${itemCount} ${itemLabel}${itemCount === 1 ? "" : "s"}` : `, no ${itemLabel}s`}`}
+              aria-label={`${formatDate(date, { dateStyle: "full" })}${available ? `, ${itemCount} ${itemLabel}${itemCount === 1 ? "" : "s"}` : `, no ${itemLabel}s`}`}
               aria-pressed={key === selectedDate}
               onClick={() => onSelect(key)}
             >
@@ -241,11 +233,11 @@ export function ServicePage({
   const selectedAppointmentSlots =
     appointmentSlotsByDate.get(selectedDate) ?? [];
   const selectedDateLabel = selectedDate
-    ? new Intl.DateTimeFormat("en-US", {
+    ? formatDate(new Date(`${selectedDate}T12:00:00`), {
         weekday: "long",
         month: "long",
         day: "numeric",
-      }).format(new Date(`${selectedDate}T12:00:00`))
+      })
     : "";
 
   const chooseAppointmentService = (serviceId: string) => {

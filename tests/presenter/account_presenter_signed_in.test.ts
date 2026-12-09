@@ -30,7 +30,7 @@ describe('AccountPresenter for signed-in account flows', () => {
 
     verify(view.showEmail('customer@livingdawn.test')).once()
     verify(view.showLoading(true)).once()
-    verify(view.showBookings(deepEqual([sampleBooking]))).once()
+    verify(view.showBookings(deepEqual({ upcoming: [sampleBooking], past: [] }))).once()
     verify(view.showLoading(false)).once()
   })
 
@@ -52,7 +52,7 @@ describe('AccountPresenter for signed-in account flows', () => {
     verify(view.showMessage('Check your email for a verification link. You can sign in after confirming your address.')).once()
     verify(view.showMessage('Your account is ready.')).once()
     verify(view.showEmail(null)).once()
-    verify(view.showBookings(deepEqual([]))).once()
+    verify(view.showBookings(deepEqual({ upcoming: [], past: [] }))).once()
     verify(view.showMessage('You’re signed out.')).once()
   })
 
@@ -77,9 +77,9 @@ describe('AccountPresenter for signed-in account flows', () => {
 
     verify(view.showPasswordResetForm(true)).once()
     verify(view.showMessage('Choose a new password to finish resetting your account.')).once()
-    verify(view.showBookings(deepEqual([]))).twice()
+    verify(view.showBookings(deepEqual({ upcoming: [], past: [] }))).twice()
     verify(view.showLoading(true)).once()
-    verify(view.showBookings(deepEqual([sampleBooking]))).once()
+    verify(view.showBookings(deepEqual({ upcoming: [sampleBooking], past: [] }))).once()
     expect(unsubscribe).toHaveBeenCalledTimes(1)
   })
 
@@ -108,7 +108,7 @@ describe('AccountPresenter for signed-in account flows', () => {
     verify(view.showDeletingAccount(true)).once()
     verify(view.showDeletingAccount(false)).once()
     verify(view.showEmail(null)).once()
-    verify(view.showBookings(deepEqual([]))).once()
+    verify(view.showBookings(deepEqual({ upcoming: [], past: [] }))).once()
     verify(view.showMessage('Your account has been deleted.')).once()
 
     const failingBackend = mock<SupabaseService>()
