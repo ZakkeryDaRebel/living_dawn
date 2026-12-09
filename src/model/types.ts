@@ -88,6 +88,18 @@ export type PodcastEpisode = {
   duration_seconds: number | null
 }
 
+export type LivingDawnRagSource = {
+  title: string
+  url: string
+  type: 'service' | 'session' | 'blog' | 'podcast'
+}
+
+export type LivingDawnRagAnswer = {
+  answer: string
+  sources: LivingDawnRagSource[]
+  fallback: boolean
+}
+
 export type CoachProfile = {
   profile_id: string
   full_name: string

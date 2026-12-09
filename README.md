@@ -25,6 +25,7 @@ For my System Design, I still need to figure out if I want to use Firebase or no
 - `supabase/migrations/` contains the PostgreSQL schema, row-level security policies, capacity validation, booking RPCs, and account data-retention behavior.
 - `supabase/functions/delete-account/` contains the authenticated Edge Function that verifies the signed-in user and confirmation phrase before deleting a customer account.
 - `supabase/functions/embed-blog-post/` creates one OpenAI embedding per non-empty Markdown block, using a Supabase Edge Function secret so the API key never reaches the browser.
+- `supabase/functions/ask-living-dawn/` retrieves published Living Dawn content, creates a grounded response with citations, and directs questions without enough site evidence to the coach contact address.
 
 Presenters receive a typed service factory so unit tests can supply mocked service instances. `ManagementPresenter` validates and normalizes Coach Studio form input before sending typed values to the model.
 
@@ -41,6 +42,19 @@ The app reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the root `confi
 The Supabase model integration tests use mocked HTTP responses, and the local anonymous browser suite intercepts Supabase REST calls. The authenticated Preview suite intentionally uses the development project and never targets production. It creates and cancels isolated sessions/bookings to exercise capacity, duplicate attempts, and simultaneous last-seat reservations. The expired-hold check uses the development seed fixture `20000000-0000-4000-8000-000000000007`; rerun `supabase/development_seed.sql` in the development project after updating the seed. Signup remains opt-in because it sends a verification email.
 
 The development Preview suite is separate from the mocked local browser suite. It reads expected Preview and Supabase settings from `config.public.json` and test-account credentials from the gitignored `config.dev.tests.json` or shell environment; never commit test passwords to source files.
+
+## Ask Living Dawn (website-only RAG)
+
+The site-wide **Ask Living Dawn** chat bubble answers from published services, upcoming public sessions, published Journal paragraphs and published podcast information. Services, sessions and podcasts are synchronized into the existing `content_chunks` vector index when a question is asked; unchanged content reuses its embedding. Journal paragraphs use the existing `embed-blog-post` function. The answer function searches only this site's published data, cites its sources, and directs visitors to `fakeEmail@livingdawn.test` when the retrieved information does not support a useful answer. Requests are limited to 12 per hour per request fingerprint.
+
+For each Supabase project:
+
+1. Apply `supabase/migrations/20261219000000_living_dawn_rag.sql` after the existing migrations.
+2. Set the `OPENAI_API_KEY` Edge Function secret. Set `PUBLIC_SITE_URL` to that project's public website origin so citations open the right page.
+3. Deploy `ask-living-dawn` with JWT verification disabled so anonymous website visitors can use it, and deploy `embed-blog-post` with its default JWT verification. For example, run `supabase functions deploy ask-living-dawn --no-verify-jwt --project-ref <project-ref>` and `supabase functions deploy embed-blog-post --project-ref <project-ref>`. The public RAG function exposes only published content and enforces its own request limit.
+4. Publish at least one service, session, Journal post with `embedding_status = 'ready'`, or podcast episode before testing a supported question. No API key is needed in Vercel or frontend config.
+
+The answer model receives only the user's question and retrieved website passages, has no browsing tools, and must cite supplied passages. If retrieval is weak or the model cannot cite its answer, the function returns the coach contact fallback. The browser never receives embeddings, Supabase service-role credentials, or the OpenAI key.
 
 ## Booking cancellation and account deletion
 

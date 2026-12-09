@@ -9,6 +9,7 @@ describe('SiteHeader for an anonymous visitor', () => {
     expect(screen.getByRole('link', { name: 'Calendar' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'What we offer' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'My account' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Ask us' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Coach Studio' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Admin Dashboard' })).not.toBeInTheDocument()
   })

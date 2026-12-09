@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { splitMarkdownParagraphs } from '../../../src/model/MarkdownParagraphs.ts'
+import { createOpenAiEmbeddings } from '../_shared/openAiEmbeddings.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -61,7 +62,7 @@ Deno.serve(async (request: Request) => {
   }
 
   const { data: post, error: postError } = await adminClient.from('blog_posts')
-    .select('id,slug,body_markdown').eq('id', postId).maybeSingle()
+    .select('id,slug,title,body_markdown').eq('id', postId).maybeSingle()
   if (postError) return response(500, { error: 'The blog post could not be loaded for embedding.' })
   if (!post) return response(404, { error: 'Blog post not found.' })
 
@@ -73,38 +74,21 @@ Deno.serve(async (request: Request) => {
 
   await adminClient.from('blog_posts').update({ embedding_status: 'processing', embedding_error: null }).eq('id', postId)
   try {
-    const inputs: Array<{ index: number; embedding: number[] }> = []
-    for (let start = 0; start < paragraphs.length; start += 64) {
-      const batch = paragraphs.slice(start, start + 64)
-      const openAiResponse = await fetch('https://api.openai.com/v1/embeddings', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${openAiApiKey}`,
-        },
-        body: JSON.stringify({ model: 'text-embedding-3-small', input: batch, dimensions: 1536 }),
-      })
-      if (!openAiResponse.ok) {
-        const errorBody = await openAiResponse.json().catch(() => null) as { error?: { message?: string } } | null
-        throw new Error(errorBody?.error?.message || 'The embedding provider returned an error.')
-      }
-      const result = await openAiResponse.json() as { data?: Array<{ index: number; embedding: number[] }> }
-      if (!result.data || result.data.length !== batch.length) throw new Error('The embedding provider returned an incomplete response.')
-      result.data.forEach((entry) => inputs.push({ index: start + entry.index, embedding: entry.embedding }))
-    }
+    const embeddings = await createOpenAiEmbeddings(paragraphs, openAiApiKey)
 
     const publicSiteUrl = Deno.env.get('PUBLIC_SITE_URL')?.replace(/\/$/, '') ?? ''
     const sourceUrl = `${publicSiteUrl}/#blog/${post.slug}`
-    const chunks = inputs.sort((a, b) => a.index - b.index).map(({ index, embedding }) => ({
+    const chunks = paragraphs.map((content, index) => ({
       source_type: 'blog',
       source_id: post.id,
+      source_title: post.title,
       source_url: sourceUrl,
       chunk_index: index,
       paragraph_number: index,
       start_seconds: null,
       end_seconds: null,
-      content: paragraphs[index],
-      embedding,
+      content,
+      embedding: embeddings[index],
       indexed_at: new Date().toISOString(),
     }))
 

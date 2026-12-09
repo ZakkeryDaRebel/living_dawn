@@ -379,4 +379,16 @@ describe('SupabaseService unit behavior', () => {
     const removeFailure = makeService({ singles: { service_image_paths: { data: row, error: null } }, storageRemoveError: new Error('storage remove offline') })
     await expect(removeFailure.service.deleteManagedServiceImage('service-1', 'service-1/old.png')).rejects.toThrow('storage remove offline')
   })
+
+  it('invokes the website-only RAG function and validates its response shape', async () => {
+    const validAnswer = { answer: 'A published answer [1].', sources: [{ title: 'A service', url: '/#offerings', type: 'service' }], fallback: false }
+    const valid = makeService({ functionResult: { data: validAnswer, error: null } })
+    await expect(valid.service.askLivingDawn('What is offered?')).resolves.toEqual(validAnswer)
+    expect(valid.client.functions.invoke).toHaveBeenCalledWith('ask-living-dawn', { body: { question: 'What is offered?' } })
+
+    const failed = makeService({ functionResult: { data: null, error: new Error('function offline') } })
+    await expect(failed.service.askLivingDawn('What is offered?')).rejects.toThrow('function offline')
+    const malformed = makeService({ functionResult: { data: { answer: 1, sources: [], fallback: false }, error: null } })
+    await expect(malformed.service.askLivingDawn('What is offered?')).rejects.toThrow('unexpected answer')
+  })
 })

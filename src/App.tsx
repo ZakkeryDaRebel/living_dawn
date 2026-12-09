@@ -3,6 +3,7 @@ import { AccountPage } from './component/AccountPage'
 import { AdminDashboardPage } from './component/AdminDashboardPage'
 import { AboutPage, BlogPage, PodcastPage, WhatWeOfferPage } from './component/InformationPages'
 import { ManagementPage } from './component/ManagementPage'
+import { RagChatBubble } from './component/RagChatBubble'
 import { ServicePage } from './component/ServicePage'
 import { SiteHeader, type PageKey } from './component/SiteHeader'
 import { useUserInfo, useUserInfoActions } from './component/userInfo/UserInfoHooks'
@@ -51,6 +52,7 @@ function App() {
         {page === 'manage' && <ManagementPage />}
         {page === 'admin' && <AdminDashboardPage />}
       </main>
+      <RagChatBubble />
       <footer className="site-footer">
         <a className="brand-logo-link footer-brand-logo" href="#services" aria-label="Living Dawn home">
           <img className="brand-logo" src="/Living%20Dawn%20Logo.png" alt="Living Dawn" />

@@ -23,6 +23,7 @@ import type {
   ManagerDashboardData,
   ManagedSessionBooking,
   PodcastEpisode,
+  LivingDawnRagAnswer,
   ServiceListing,
   Session,
   WeeklyAvailability,
@@ -325,6 +326,19 @@ export class SupabaseService extends Service {
       .order('published_at', { ascending: false })
     if (error) throw error
     return data as PodcastEpisode[]
+  }
+
+  async askLivingDawn(question: string): Promise<LivingDawnRagAnswer> {
+    const { data, error } = await this.supabase.functions.invoke('ask-living-dawn', { body: { question } })
+    if (error instanceof FunctionsHttpError) {
+      const response = await error.context.json().catch(() => null) as { error?: string } | null
+      throw new Error(response?.error ?? 'Living Dawn could not answer right now.')
+    }
+    if (error) throw error
+    if (!data || typeof data.answer !== 'string' || !Array.isArray(data.sources) || typeof data.fallback !== 'boolean') {
+      throw new Error('Living Dawn returned an unexpected answer. Please try again.')
+    }
+    return data as LivingDawnRagAnswer
   }
 
   async getActiveCoaches(): Promise<CoachProfile[]> {

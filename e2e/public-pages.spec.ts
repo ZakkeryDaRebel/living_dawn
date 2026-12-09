@@ -111,6 +111,7 @@ for (const viewport of responsiveViewports) {
     await page.goto('/#services')
 
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ask Living Dawn' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Find a time that feels right.' })).toBeVisible()
     await expect(page.locator('.hero-art')).toHaveCSS('background-image', /starry_night\.png/)
     await expect(page.locator('.hero-art')).toHaveCSS('background-size', /cover$/)
@@ -155,6 +156,23 @@ test('anonymous visitor sees accurate service, coach, and podcast details', asyn
   const podcastCard = page.locator('.information-card').filter({ hasText: 'A slower morning' })
   await expect(podcastCard).toContainText('Simple ways to begin gently.')
   await expect(podcastCard.getByRole('link', { name: /15 min · Listen/ })).toHaveAttribute('href', 'https://audio.example.test/slower-morning.mp3')
+})
+
+test('anonymous visitor receives a grounded website answer with a source citation', async ({ page }) => {
+  await page.route('**/functions/v1/ask-living-dawn', async (route) => {
+    await route.fulfill({ json: {
+      answer: 'The consultation is a one-on-one session [1].',
+      sources: [{ title: 'Health Coaching Consultation', url: '/#offerings', type: 'service' }],
+      fallback: false,
+    } })
+  })
+  await page.goto('/#services')
+  await page.getByRole('button', { name: 'Ask Living Dawn' }).click()
+  await expect(page.getByRole('dialog', { name: 'Ask Living Dawn' })).toBeVisible()
+  await page.getByLabel('What would you like to know?').fill('What is the consultation?')
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByText('The consultation is a one-on-one session [1].')).toBeVisible()
+  await expect(page.getByRole('link', { name: /Health Coaching Consultation/ })).toHaveAttribute('href', '/#offerings')
 })
 
 test('anonymous account page exposes registration and sign-in options', async ({ page }) => {

@@ -18,6 +18,9 @@ jest.mock('../../src/component/InformationPages', () => ({
 jest.mock('../../src/component/ManagementPage', () => ({
   ManagementPage: () => <div>Management test view</div>,
 }))
+jest.mock('../../src/component/RagChatBubble', () => ({
+  RagChatBubble: () => <button type="button">Ask Living Dawn</button>,
+}))
 jest.mock('../../src/presenter/AppPresenter', () => ({
   AppPresenter: class {
     initialize() { return () => undefined }
@@ -55,6 +58,7 @@ describe('App routing integration for signed-out visitors', () => {
     render(<App />)
 
     expect(screen.getByText(expectedView)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ask Living Dawn' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Coach Studio' })).not.toBeInTheDocument()
   })
 
