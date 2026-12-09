@@ -99,6 +99,35 @@ const publicPages = [
   { hash: '#account', heading: 'My account' },
 ]
 
+const responsiveViewports = [
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'tablet', width: 768, height: 1024 },
+  { name: 'mobile', width: 390, height: 844 },
+]
+
+for (const viewport of responsiveViewports) {
+  test(`public pages fit and remain usable at ${viewport.name} size`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    await page.goto('/#services')
+
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Find a time that feels right.' })).toBeVisible()
+    await expect(page.locator('.hero-art')).toHaveCSS('background-image', /starry_night\.png/)
+    await expect(page.locator('.hero-art')).toHaveCSS('background-size', /cover$/)
+
+    for (const { hash, heading } of publicPages) {
+      await page.goto(`/${hash}`)
+      await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: heading })).toBeVisible()
+      const widths = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        main: document.querySelector('main')?.scrollWidth ?? 0,
+      }))
+      expect(widths.main, `horizontal overflow on ${hash} at ${viewport.name} width`).toBeLessThanOrEqual(widths.viewport + 1)
+    }
+  })
+}
+
 for (const { hash, heading } of publicPages) {
   test(`anonymous visitor can render ${hash}`, async ({ page }) => {
     await page.goto(`/${hash}`)

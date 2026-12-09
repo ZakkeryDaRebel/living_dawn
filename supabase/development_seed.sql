@@ -90,10 +90,10 @@ on conflict (profile_id) do nothing;
 -- Four services include a private draft to exercise public visibility rules.
 insert into public.services (
   id, coach_id, name, short_description, service_type, base_price_cents,
-  currency, appointment_duration_minutes, is_published, is_active
+  currency, duration_minutes, is_published, is_active
 )
 select seed.id, coach.id, seed.name, seed.short_description, seed.service_type,
-       seed.base_price_cents, 'USD', seed.appointment_duration_minutes,
+       seed.base_price_cents, 'USD', seed.duration_minutes,
        seed.is_published, seed.is_active
 from (values
   (
@@ -101,7 +101,7 @@ from (values
     'coach.maya@livingdawn.test',
     'Slow Flow Yoga',
     'A gentle, all-levels class with breathwork and unhurried movement.',
-    'group_class', 1800, null::integer, true, true
+    'group_class', 1800, 60, true, true
   ),
   (
     '10000000-0000-4000-8000-000000000002'::uuid,
@@ -115,7 +115,7 @@ from (values
     'coach.jordan@livingdawn.test',
     'Mindful Movement Workshop',
     'A small-group workshop focused on mobility, balance, and body awareness.',
-    'group_class', 3200, null::integer, true, true
+    'group_class', 3200, 120, true, true
   ),
   (
     '10000000-0000-4000-8000-000000000004'::uuid,
@@ -126,7 +126,7 @@ from (values
   )
 ) as seed(
   id, coach_email, name, short_description, service_type, base_price_cents,
-  appointment_duration_minutes, is_published, is_active
+  duration_minutes, is_published, is_active
 )
 join auth.users as coach on lower(coach.email) = seed.coach_email
 on conflict (id) do update
@@ -136,7 +136,7 @@ set coach_id = excluded.coach_id,
     service_type = excluded.service_type,
     base_price_cents = excluded.base_price_cents,
     currency = excluded.currency,
-    appointment_duration_minutes = excluded.appointment_duration_minutes,
+    duration_minutes = excluded.duration_minutes,
     is_published = excluded.is_published,
     is_active = excluded.is_active;
 
@@ -180,26 +180,84 @@ set coach_id = excluded.coach_id,
     start_local_time = excluded.start_local_time,
     end_local_time = excluded.end_local_time;
 
--- Public future sessions, one cancelled session, and a session for the draft service.
-insert into public.sessions (
-  id, service_id, starts_at, ends_at, location, capacity,
-  price_override_cents, status
-)
-values
-  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now() + interval '7 days',  now() + interval '7 days 1 hour',  'The Sunroom', 12, null, 'open'),
-  ('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', now() + interval '14 days', now() + interval '14 days 1 hour', 'The Sunroom', 12, null, 'open'),
-  ('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000002', now() + interval '9 days',  now() + interval '9 days 1 hour',  'Online', 1, 6000, 'open'),
-  ('20000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000003', now() + interval '12 days', now() + interval '12 days 2 hours', 'Community Studio', 16, null, 'open'),
-  ('20000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000001', now() + interval '21 days', now() + interval '21 days 1 hour', 'The Sunroom', 12, null, 'cancelled'),
-  ('20000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000004', now() + interval '16 days', now() + interval '16 days 30 minutes', 'Online', 1, null, 'open')
-on conflict (id) do update
-set service_id = excluded.service_id,
-    starts_at = excluded.starts_at,
-    ends_at = excluded.ends_at,
-    location = excluded.location,
-    capacity = excluded.capacity,
-    price_override_cents = excluded.price_override_cents,
-    status = excluded.status;
+-- Seed open sessions into a free slot for each coach. This keeps the seed
+-- rerunnable after Coach Studio tests or manual development scheduling.
+do $$
+declare
+  seed record;
+  session_coach_id uuid;
+  session_duration integer;
+  selected_start timestamptz;
+begin
+  for seed in
+    select * from (values
+      ('20000000-0000-4000-8000-000000000001'::uuid, '10000000-0000-4000-8000-000000000001'::uuid, 7, 'The Sunroom', 12, null::integer, 'open'::text),
+      ('20000000-0000-4000-8000-000000000002'::uuid, '10000000-0000-4000-8000-000000000001'::uuid, 14, 'The Sunroom', 12, null::integer, 'open'::text),
+      ('20000000-0000-4000-8000-000000000003'::uuid, '10000000-0000-4000-8000-000000000002'::uuid, 9, 'Online', 1, 6000, 'open'::text),
+      ('20000000-0000-4000-8000-000000000004'::uuid, '10000000-0000-4000-8000-000000000003'::uuid, 12, 'Community Studio', 16, null::integer, 'open'::text),
+      ('20000000-0000-4000-8000-000000000005'::uuid, '10000000-0000-4000-8000-000000000001'::uuid, 21, 'The Sunroom', 12, null::integer, 'cancelled'::text),
+      ('20000000-0000-4000-8000-000000000006'::uuid, '10000000-0000-4000-8000-000000000004'::uuid, 16, 'Online', 1, null::integer, 'open'::text),
+      -- Capacity-one fixture with an expired hold for availability and booking tests.
+      ('20000000-0000-4000-8000-000000000007'::uuid, '10000000-0000-4000-8000-000000000001'::uuid, 18, 'The Sunroom', 1, null::integer, 'open'::text)
+    ) as fixtures(id, service_id, preferred_day, location, capacity, price_override_cents, status)
+  loop
+    select service.coach_id, service.duration_minutes
+      into session_coach_id, session_duration
+    from public.services as service
+    where service.id = seed.service_id;
+
+    if not found then
+      raise exception 'Development seed service % is missing.', seed.service_id;
+    end if;
+
+    if seed.status = 'cancelled' then
+      selected_start := date_trunc('day', now()) + make_interval(days => seed.preferred_day, hours => 12);
+    else
+      select candidate.starts_at
+        into selected_start
+      from generate_series(seed.preferred_day, seed.preferred_day + 45) as day_offset(value)
+      cross join generate_series(8, 19) as hour_offset(value)
+      cross join lateral (
+        select date_trunc('day', now()) + make_interval(days => day_offset.value, hours => hour_offset.value) as starts_at
+      ) as candidate
+      where candidate.starts_at > now()
+        and not exists (
+          select 1
+          from public.sessions as existing
+          join public.services as existing_service on existing_service.id = existing.service_id
+          where existing_service.coach_id = session_coach_id
+            and existing.status = 'open'
+            and existing.id <> seed.id
+            and existing.starts_at < candidate.starts_at + make_interval(mins => session_duration)
+            and existing.ends_at > candidate.starts_at
+        )
+      order by day_offset.value, hour_offset.value
+      limit 1;
+    end if;
+
+    if selected_start is null then
+      raise exception 'Could not find a free development session time for coach %.', session_coach_id;
+    end if;
+
+    insert into public.sessions (
+      id, service_id, starts_at, ends_at, location, capacity,
+      price_override_cents, status
+    ) values (
+      seed.id, seed.service_id, selected_start,
+      selected_start + make_interval(mins => session_duration), seed.location,
+      seed.capacity, seed.price_override_cents, seed.status
+    )
+    on conflict (id) do update
+    set service_id = excluded.service_id,
+        starts_at = excluded.starts_at,
+        ends_at = excluded.ends_at,
+        location = excluded.location,
+        capacity = excluded.capacity,
+        price_override_cents = excluded.price_override_cents,
+        status = excluded.status;
+  end loop;
+end;
+$$;
 
 insert into public.coupons (id, code, discount_type, discount_value, expires_at, status)
 values (
@@ -224,7 +282,8 @@ select seed.id, seed.session_id, customer.id, seed.extra_attendees, seed.status,
 from (values
   ('30000000-0000-4000-8000-000000000001'::uuid, '20000000-0000-4000-8000-000000000001'::uuid, 'customer.talia@livingdawn.test', 0, 'confirmed', null::timestamptz, 1800, 0, 1800),
   ('30000000-0000-4000-8000-000000000002'::uuid, '20000000-0000-4000-8000-000000000003'::uuid, 'customer.morgan@livingdawn.test', 0, 'confirmed', null::timestamptz, 6000, 0, 6000),
-  ('30000000-0000-4000-8000-000000000003'::uuid, '20000000-0000-4000-8000-000000000004'::uuid, 'customer.priya@livingdawn.test', 0, 'confirmed', null::timestamptz, 3200, 320, 2880)
+  ('30000000-0000-4000-8000-000000000003'::uuid, '20000000-0000-4000-8000-000000000004'::uuid, 'customer.priya@livingdawn.test', 0, 'confirmed', null::timestamptz, 3200, 320, 2880),
+  ('30000000-0000-4000-8000-000000000004'::uuid, '20000000-0000-4000-8000-000000000007'::uuid, 'customer.morgan@livingdawn.test', 0, 'pending_payment', now() - interval '1 minute', 1800, 0, 1800)
 ) as seed(id, session_id, customer_email, extra_attendees, status, hold_expires_at, subtotal_cents, discount_cents, total_cents)
 join auth.users as customer on lower(customer.email) = seed.customer_email
 on conflict (id) do update
@@ -242,7 +301,8 @@ insert into public.payments (id, booking_id, method, status, amount_cents, curre
 values
   ('40000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', 'cash', 'paid', 1800, 'USD', null),
   ('40000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000002', 'stripe_card', 'partially_refunded', 6000, 'USD', null),
-  ('40000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000003', 'venmo', 'paid', 2880, 'USD', null)
+  ('40000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000003', 'venmo', 'paid', 2880, 'USD', null),
+  ('40000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000004', 'stripe_card', 'expired', 1800, 'USD', null)
 on conflict (id) do update
 set booking_id = excluded.booking_id,
     method = excluded.method,

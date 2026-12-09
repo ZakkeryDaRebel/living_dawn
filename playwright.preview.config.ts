@@ -3,7 +3,10 @@ import publicConfig from './config.public.json' with { type: 'json' }
 import { existsSync, readFileSync } from 'node:fs'
 
 type PreviewTestCredentials = Partial<Record<
-  'PW_CUSTOMER_EMAIL' | 'PW_CUSTOMER_PASSWORD' | 'PW_COACH_EMAIL' | 'PW_COACH_PASSWORD' | 'VERCEL_AUTOMATION_BYPASS_SECRET',
+  'PW_CUSTOMER_EMAIL' | 'PW_CUSTOMER_PASSWORD' | 'PW_COACH_EMAIL' | 'PW_COACH_PASSWORD' |
+  'PW_SECOND_CUSTOMER_EMAIL' | 'PW_SECOND_CUSTOMER_PASSWORD' | 'PW_CUSTOMER_2_EMAIL' | 'PW_CUSTOMER_2_PASSWORD' |
+  'PW_ADMIN_EMAIL' | 'PW_ADMIN_PASSWORD' |
+  'VERCEL_AUTOMATION_BYPASS_SECRET',
   string
 >>
 
@@ -17,6 +20,13 @@ function configureCredential(name: keyof PreviewTestCredentials, fallback?: stri
   if (!value) throw new Error(`Set ${name} to run development Preview tests. Keep test credentials out of config.public.json.`)
   process.env[name] = value
   return value
+}
+
+function configureOptionalCredential(name: keyof PreviewTestCredentials, aliases: Array<keyof PreviewTestCredentials> = []): void {
+  const value = process.env[name]?.trim()
+    || testCredentials[name]?.trim()
+    || aliases.map((alias) => process.env[alias]?.trim() || testCredentials[alias]?.trim()).find(Boolean)
+  if (value) process.env[name] = value
 }
 
 const previewUrl = new URL(publicConfig.VERCEL_DEVELOPMENT_URL)
@@ -42,6 +52,10 @@ configureCredential('PW_CUSTOMER_EMAIL', 'customer.talia@livingdawn.test')
 configureCredential('PW_CUSTOMER_PASSWORD')
 configureCredential('PW_COACH_EMAIL', 'coach.jordan@livingdawn.test')
 configureCredential('PW_COACH_PASSWORD')
+configureOptionalCredential('PW_SECOND_CUSTOMER_EMAIL', ['PW_CUSTOMER_2_EMAIL'])
+configureOptionalCredential('PW_SECOND_CUSTOMER_PASSWORD', ['PW_CUSTOMER_2_PASSWORD'])
+configureOptionalCredential('PW_ADMIN_EMAIL')
+configureOptionalCredential('PW_ADMIN_PASSWORD')
 configureCredential('VERCEL_AUTOMATION_BYPASS_SECRET')
 
 // Authenticated E2E specs point to a deployed Preview only. No local web server

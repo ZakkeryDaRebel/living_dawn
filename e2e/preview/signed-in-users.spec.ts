@@ -26,13 +26,13 @@ test('customer can reserve a seeded future session and then find it in their acc
   }
   const existingCount = await existingRows.count()
 
-  // The development seed provides two yoga sessions and starts Talia with one
-  // booking. Select the other highlighted date before reserving it.
+  // The development seed starts Talia with one booking and may add a third
+  // capacity-test session. Select the next highlighted yoga date to reserve.
   if (existingCount === 1) {
     await openVerifiedPreview(page)
     await page.getByLabel('Filter by service').selectOption({ label: serviceName })
     const availableDates = page.locator('.calendar-day.available')
-    await expect(availableDates).toHaveCount(2)
+    await expect.poll(() => availableDates.count()).toBeGreaterThanOrEqual(2)
     await availableDates.nth(1).click()
     const sessionRow = page.locator('.calendar-session-row').filter({ hasText: serviceName })
     await expect(sessionRow).toBeVisible()
@@ -73,6 +73,8 @@ test('coach can access Coach Studio while unpublished services stay hidden from 
   try {
     const anonymousPage = await anonymousContext.newPage()
     await openVerifiedPreview(anonymousPage)
+    await anonymousPage.getByLabel('Filter by service').selectOption({ label: serviceName })
+    await anonymousPage.locator('.calendar-day.available').first().click()
     await expect(anonymousPage.locator('.calendar-session-details strong', { hasText: serviceName })).toBeVisible()
     await expect(anonymousPage.getByText('Restorative Breathwork', { exact: true })).toHaveCount(0)
     await anonymousPage.goto('/#offerings')
