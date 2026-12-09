@@ -758,6 +758,18 @@ export class SupabaseService extends Service {
   }
 }
 
+export function prefetchPublicPageData(page: 'blog' | 'podcasts' | 'offerings' | 'about'): void {
+  const service = new SupabaseService()
+  let requests: Promise<unknown>[] = []
+  switch (page) {
+    case 'blog': requests = [service.getPublishedBlogPosts()]; break
+    case 'podcasts': requests = [service.getPublishedPodcasts()]; break
+    case 'offerings': requests = [service.getServices()]; break
+    case 'about': requests = [service.getActiveCoaches(), service.getPublishedSiteContent('about')]; break
+  }
+  void Promise.all(requests).catch(() => undefined)
+}
+
 export class SupabaseServiceFactory implements ServiceFactory<SupabaseService> {
   create(): SupabaseService {
     return new SupabaseService()

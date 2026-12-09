@@ -1,3 +1,5 @@
+import { prefetchPublicPageData } from '../model/SupabaseService'
+
 export type PageKey = 'services' | 'account' | 'blog' | 'podcasts' | 'offerings' | 'about' | 'manage' | 'admin'
 
 const links: { key: PageKey; label: string }[] = [
@@ -19,7 +21,18 @@ export function SiteHeader({ activePage, canManage, isAdmin }: { activePage: Pag
       </a>
       <nav aria-label="Main navigation">
         {links.filter(({ key }) => (key !== 'manage' || canManage) && (key !== 'admin' || isAdmin)).map(({ key, label }) => (
-          <a key={key} href={`#${key}`} className={activePage === key ? 'nav-link active' : 'nav-link'} aria-current={activePage === key ? 'page' : undefined}>
+          <a
+            key={key}
+            href={`#${key}`}
+            className={activePage === key ? 'nav-link active' : 'nav-link'}
+            aria-current={activePage === key ? 'page' : undefined}
+            onPointerEnter={() => {
+              if (key === 'blog' || key === 'podcasts' || key === 'offerings' || key === 'about') prefetchPublicPageData(key)
+            }}
+            onFocus={() => {
+              if (key === 'blog' || key === 'podcasts' || key === 'offerings' || key === 'about') prefetchPublicPageData(key)
+            }}
+          >
             {label}
           </a>
         ))}
