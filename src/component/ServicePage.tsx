@@ -284,12 +284,9 @@ export function ServicePage({
         </div>
         <div
           className="hero-art"
-          aria-label="Abstract sunrise over a calm landscape"
+          aria-label="A starry night sky over a mountain landscape"
           role="img"
         >
-          <div className="sun" />
-          <div className="hill hill-back" />
-          <div className="hill hill-front" />
           <span className="art-caption">Begin where you are.</span>
         </div>
         <div className="hero-index">
