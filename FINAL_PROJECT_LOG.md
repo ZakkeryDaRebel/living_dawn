@@ -14,9 +14,9 @@
 | 12/5  | Update color scheme, add logo, front end changes with calandar, offers, and photo carosuel with tests                | 4     |
 | 12/7  | Learn diff between migrations and edge functions, fix and add tests, admin dashboard, blog posting and embedding     | 4     |
 | 12/8  | Code cleanup, adjust content to correct buisness concepts, add tests, front page photo, RAG system, prepare for demo | 3.5   |
-| 12/9  | Improve performance, speed, security                                                                                 | 0.5   |
+| 12/9  | Improve performance, speed, security, make diagrams and finish Final Project Report                                  | 1     |
 
-## Total: 28 hr 30 min / 30 hr
+## Total: 27 hr 0 min / 30 hr
 
 # Final Project Report
 
@@ -26,7 +26,7 @@ For this project, I created a website that has the front end deployed on Vercel 
 
 ## Diagrams
 
-TODO
+The diagrams are found [here](./docs//website-diagrams.md)
 
 ## Demo Video
 
@@ -42,7 +42,7 @@ TODO
 
 ## Does your project integrate with AI? If yes, describe
 
-TODO
+Yes, we have a RAG system that takes information from the blogs and podcasts stored in the database and their embedding. In addition, we have an embedding for the content that is found on the front pages. These embeddings are created with OpenAI's text-embedding-3-small. In addition, the RAG directly talks to OpenAI's chat API to grab information from the website and turn it into a user friendly response.
 
 ## How did you use AI to build your project?
 

@@ -29,6 +29,10 @@ For my System Design, I still need to figure out if I want to use Firebase or no
 
 Presenters receive a typed service factory so unit tests can supply mocked service instances. `ManagementPresenter` validates and normalizes Coach Studio form input before sending typed values to the model.
 
+## Current architecture diagrams
+
+See [the website diagrams](docs/website-diagrams.md) for the current route map, service data model, Model–View–Presenter layers, booking sequences, role boundaries, and RAG request flow.
+
 The app reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the root `config.public.json`. Until those values are set, the calendar displays a sample schedule. Apply the migrations in the Supabase SQL editor or with the Supabase CLI before using signup and booking. Do not put a Supabase secret or service-role key in the browser app.
 
 ## Tests
