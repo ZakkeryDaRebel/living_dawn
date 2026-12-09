@@ -278,20 +278,12 @@ export function ServicePage({
             Explore movement and health coaching, then try a small change that
             fits the life you want to live.
           </p>
-          <a className="button button-dark" href="#offerings">
-            Explore our approach <span aria-hidden="true">↓</span>
-          </a>
         </div>
         <div
           className="hero-art"
           aria-label="A starry night sky over a mountain landscape"
           role="img"
-        >
-          <span className="art-caption">Begin where you are.</span>
-        </div>
-        <div className="hero-index">
-          <span>01</span> / 04 <span className="index-line" />
-        </div>
+        ></div>
       </section>
 
       <section className="calendar-section" id="calendar">
