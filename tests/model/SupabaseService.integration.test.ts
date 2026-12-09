@@ -154,6 +154,26 @@ describe('SupabaseService integration', () => {
     )
   })
 
+  it('loads published page copy from the public site content table', async () => {
+    let requestUrl: URL | undefined
+    const blocks = [{
+      id: 'block-1', page_key: 'about', content_key: 'about-intro', section_key: 'intro',
+      eyebrow: 'Our approach', accent_text: null, title: 'Wellness is personal.', body: 'Copy from Supabase.', sort_order: 10,
+    }]
+    const service = serviceWithFetch(async (input) => {
+      requestUrl = new URL(typeof input === 'string' || input instanceof URL ? input : input.url)
+      return new Response(JSON.stringify(blocks), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+
+    await expect(service.getPublishedSiteContent('about')).resolves.toEqual(blocks)
+
+    expect(requestUrl?.pathname).toBe('/rest/v1/site_content')
+    expect(requestUrl?.searchParams.get('page_key')).toBe('eq.about')
+    expect(requestUrl?.searchParams.get('is_published')).toBe('eq.true')
+    expect(requestUrl?.searchParams.get('order')).toBe('sort_order.asc')
+    expect(requestUrl?.searchParams.get('select')).not.toContain('created_at')
+  })
+
   it('collects admin metrics, monthly revenue, pending payments, and minimal user roles', async () => {
     const requests: string[] = []
     const responses: Record<string, unknown> = {

@@ -164,6 +164,22 @@ describe('SupabaseService unit behavior', () => {
     await expect(coachFailure.service.getActiveCoaches()).rejects.toThrow('coaches failed')
   })
 
+  it('loads only the published content blocks for the requested page', async () => {
+    const blocks = [{ id: 'block-1', page_key: 'home', content_key: 'home-hero', section_key: 'hero', eyebrow: null, accent_text: null, title: 'Welcome', body: 'A published welcome.', sort_order: 10 }]
+    const { service, calls } = makeService({ results: { site_content: { data: blocks } } })
+
+    await expect(service.getPublishedSiteContent('home')).resolves.toEqual(blocks)
+    expect(calls.filter((call) => call.table === 'site_content')).toEqual(expect.arrayContaining([
+      { table: 'site_content', method: 'select', args: ['id,page_key,content_key,section_key,eyebrow,accent_text,title,body,sort_order'] },
+      { table: 'site_content', method: 'eq', args: ['page_key', 'home'] },
+      { table: 'site_content', method: 'eq', args: ['is_published', true] },
+      { table: 'site_content', method: 'order', args: ['sort_order'] },
+    ]))
+
+    const failing = makeService({ results: { site_content: { data: null, error: new Error('content unavailable') } } })
+    await expect(failing.service.getPublishedSiteContent('home')).rejects.toThrow('content unavailable')
+  })
+
   it('checks coach and admin access, manager options, and dashboard with and without sessions', async () => {
     const session = { user: { id: 'coach-1', email: 'coach@example.test' } }
     const { service, client } = makeService({

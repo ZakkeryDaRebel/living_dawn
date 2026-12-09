@@ -3,7 +3,7 @@ import {
   defaultServicePresenterFactory,
   type ServicePresenterFactory,
 } from "../presenter/ServicePresenter";
-import type { AppointmentSlot, ServiceListing, Session } from "../model/types";
+import type { AppointmentSlot, ServiceListing, Session, SiteContentBlock } from "../model/types";
 import { useSupabaseConnection } from "./userInfo/UserInfoHooks";
 import { formatCurrency, formatDate, formatTime } from "./formatters";
 
@@ -98,6 +98,7 @@ export function ServicePage({
 }: { presenterFactory?: ServicePresenterFactory } = {}) {
   const isSupabaseConfigured = useSupabaseConnection();
   const [services, setServices] = useState<ServiceListing[]>([]);
+  const [homeContent, setHomeContent] = useState<SiteContentBlock[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -115,6 +116,7 @@ export function ServicePage({
       presenterFactory({
         showLoading: setLoading,
         showServices: setServices,
+        showHomeContent: setHomeContent,
         showError: setError,
         showNotice: setNotice,
         showBookingState: setBookingSession,
@@ -149,6 +151,13 @@ export function ServicePage({
     appointmentServices.find(
       (service) => service.id === appointmentServiceId,
     ) ?? null;
+  const contentByKey = useMemo(
+    () => new Map(homeContent.map((block) => [block.content_key, block])),
+    [homeContent],
+  );
+  const heroContent = contentByKey.get("home-hero");
+  const calendarContent = contentByKey.get("home-calendar");
+  const quoteContent = contentByKey.get("home-quote");
   const groupServices = useMemo(
     () => services.filter((service) => service.service_type === "group_class"),
     [services],
@@ -260,16 +269,11 @@ export function ServicePage({
     <>
       <section className="hero-section">
         <div className="hero-copy">
-          <p className="eyebrow">Make space for your next step</p>
-          <h1>
-            <em>Wellness is personal,</em>
-            <br />
-            not universal
-          </h1>
-          <p className="hero-description">
-            Explore movement and health coaching, then try a small change that
-            fits the life you want to live.
-          </p>
+          {heroContent && <>
+            {heroContent.eyebrow && <p className="eyebrow">{heroContent.eyebrow}</p>}
+            <h1>{heroContent.accent_text && <><em>{heroContent.accent_text}</em><br /></>}{heroContent.title}</h1>
+            <p className="hero-description">{heroContent.body}</p>
+          </>}
         </div>
         <div
           className="hero-art"
@@ -281,13 +285,10 @@ export function ServicePage({
       <section className="calendar-section" id="calendar">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">Start where you are</p>
-            <h2>Find a time that feels right.</h2>
+            {calendarContent?.eyebrow && <p className="eyebrow">{calendarContent.eyebrow}</p>}
+            {calendarContent?.title && <h2>{calendarContent.title}</h2>}
           </div>
-          <p>
-            Join a movement class or choose one-on-one coaching. Each is a
-            chance to explore a small change at a pace that fits you.
-          </p>
+          {calendarContent?.body && <p>{calendarContent.body}</p>}
         </div>
         <div className="calendar-filters" aria-label="Filter calendar">
           {!appointmentServiceId && (
@@ -590,10 +591,8 @@ export function ServicePage({
 
       <section className="quote-band">
         <span className="quote-mark">“</span>
-        <blockquote>
-          A small change can open the door to the bigger changes you want.
-        </blockquote>
-        <p>One personal experiment at a time.</p>
+        {quoteContent?.title && <blockquote>{quoteContent.title}</blockquote>}
+        {quoteContent?.body && <p>{quoteContent.body}</p>}
       </section>
     </>
   );

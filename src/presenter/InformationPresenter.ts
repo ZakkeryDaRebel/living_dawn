@@ -5,7 +5,8 @@ import type { SupabaseService } from '../model/SupabaseService'
 import type { BlogPost, BlogPostPreview, ServiceListing } from '../model/types'
 import { Presenter, type View } from './Presenter'
 
-export type InformationBackend = ServicePort<SupabaseService, 'getPublishedPodcasts' | 'getActiveCoaches' | 'getServices' | 'getPublishedBlogPosts' | 'getPublishedBlogPost'>
+export type InformationBackend = ServicePort<SupabaseService, 'getPublishedPodcasts' | 'getActiveCoaches' | 'getServices' | 'getPublishedBlogPosts' | 'getPublishedBlogPost'> &
+  Partial<Pick<SupabaseService, 'getPublishedSiteContent'>>
 
 export type InformationItem = { title: string; description: string; href?: string; label?: string }
 export type InformationCoach = {
@@ -41,15 +42,7 @@ const pages: Record<string, InformationPageData> = {
     coaches: [], services: [],
   },
   about: {
-    eyebrow: 'Our name, our approach', title: 'Wellness is personal, not universal.',
-    intro: 'Living Dawn is a health coaching and movement practice helping people find more joy through better health, behavior change, and personalized experimentation. We begin with what you have already lived and learned, then make room for new possibilities.',
-    items: [
-      { title: 'A new dawn, carrying what you’ve learned', description: 'The name Living Dawn evokes a new dawn in your life. A fresh start can come at any age; each next chapter brings new possibilities, and you carry forward the experience you have already gained.' },
-      { title: 'Wellness is personal, not universal', description: 'No single plan fits everyone. We work with your needs, strengths, circumstances, and your own definition of a joyful life.' },
-      { title: 'Small changes can lead somewhere big', description: 'We help people build overall wellness through teaching, conversation, and small changes. A manageable step today can support the larger changes you want and the life you dream of living.' },
-      { title: 'A guide for your own experiments', description: 'Our coaches draw on their experience, training, and research to offer support, accountability, ideas, knowledge, and a fresh perspective. Together, we create an action plan and explore behaviors that may be holding you back, then experiment and adjust in ways that feel useful to you.' },
-      { title: 'Ways to learn and grow', description: 'Current services include coach-led exercise and movement classes and one-on-one coaching that explores your needs more deeply. The podcast and journal offer more ways to learn. Our longer-term vision includes educational videos, a book, workshops, worksheets, and one day a studio with support for many aspects of wellness.' },
-    ],
+    eyebrow: '', title: '', intro: '', items: [],
     coaches: [], services: [], blogPosts: [],
   },
 }
@@ -93,9 +86,24 @@ export class InformationPresenter extends Presenter<InformationPageView, Informa
       }))
     }
     if (this.pageKey === 'about') {
-      const coaches = await this.doFailureReportingOperation(
-        () => this.service.getActiveCoaches(), undefined, 'coach profiles',
-      )
+      const [coaches, content] = await Promise.all([
+        this.doFailureReportingOperation(() => this.service.getActiveCoaches(), undefined, 'coach profiles'),
+        this.service.getPublishedSiteContent
+          ? this.doFailureReportingOperation(() => this.service.getPublishedSiteContent!('about'), undefined, 'company information')
+          : Promise.resolve(undefined),
+      ])
+      if (content) {
+        const intro = content.find((block) => block.section_key === 'intro')
+        if (intro) {
+          page.eyebrow = intro.eyebrow ?? ''
+          page.title = intro.title
+          page.intro = intro.body
+        }
+        page.items = content.filter((block) => block.section_key === 'company').map((block) => ({
+          title: block.title,
+          description: block.body,
+        }))
+      }
       if (coaches) {
         page.coaches = coaches.map((coach) => ({
           id: coach.profile_id,

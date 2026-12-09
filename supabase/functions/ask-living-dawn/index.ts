@@ -8,7 +8,7 @@ const corsHeaders = {
 }
 const fallbackAnswer = 'I couldn’t find enough reliable information about that on the Living Dawn website.'
 
-type PublicSourceType = 'service' | 'session' | 'podcast'
+type PublicSourceType = 'service' | 'session' | 'podcast' | 'coach' | 'site_page'
 type IndexedSource = {
   source_type: PublicSourceType
   source_id: string
@@ -78,11 +78,11 @@ function money(cents: number, currency: string): string {
 
 async function loadCurrentSources(admin: ReturnType<typeof createClient>, siteUrl: string): Promise<IndexedSource[]> {
   const now = new Date().toISOString()
-  const [serviceResult, coachResult, sessionResult, podcastResult, availabilityResult] = await Promise.all([
+  const [serviceResult, coachResult, sessionResult, podcastResult, availabilityResult, siteContentResult] = await Promise.all([
     admin.from('services')
       .select('id,coach_id,name,short_description,service_type,category,base_price_cents,currency,duration_minutes')
       .eq('is_published', true).eq('is_active', true),
-    admin.from('public_coaches').select('profile_id,full_name'),
+    admin.from('public_coaches').select('profile_id,full_name,bio,credentials,specialties'),
     admin.from('sessions')
       .select('id,service_id,starts_at,ends_at,location,capacity,status')
       .eq('status', 'open').gt('starts_at', now),
@@ -90,12 +90,16 @@ async function loadCurrentSources(admin: ReturnType<typeof createClient>, siteUr
       .select('id,title,description,audio_url,published_at,duration_seconds')
       .not('published_at', 'is', null).lte('published_at', now),
     admin.rpc('get_public_session_availability'),
+    admin.from('site_content')
+      .select('id,page_key,section_key,eyebrow,accent_text,title,body')
+      .eq('is_published', true),
   ])
-  const failed = [serviceResult, coachResult, sessionResult, podcastResult, availabilityResult].find((result) => result.error)
+  const failed = [serviceResult, coachResult, sessionResult, podcastResult, availabilityResult, siteContentResult].find((result) => result.error)
   if (failed?.error) throw new Error('Living Dawn’s published information could not be loaded.')
 
   const services = serviceResult.data ?? []
-  const coaches = new Map<string, string>((coachResult.data ?? []).map((coach) => [coach.profile_id, coach.full_name] as const))
+  const coachRows = coachResult.data ?? []
+  const coaches = new Map<string, string>(coachRows.map((coach) => [coach.profile_id, coach.full_name] as const))
   const serviceById = new Map<string, (typeof services)[number]>(services.map((service) => [service.id, service] as const))
   const reservedBySession = new Map<string, number>((availabilityResult.data ?? []).map((row: { session_id: string; reserved_seats: number }) => [row.session_id, row.reserved_seats] as const))
   const sources: IndexedSource[] = services.map((service) => {
@@ -144,6 +148,37 @@ async function loadCurrentSources(admin: ReturnType<typeof createClient>, siteUr
       source_type: 'podcast', source_id: String(episode.id), chunk_index: 1_000_000, source_title: title,
       source_url: sourceUrl(siteUrl, 'podcasts'),
       content: [`Living Dawn podcast episode: ${title}.`, description ? `Description: ${description}` : '', duration].filter(Boolean).join('\n'),
+    })
+  }
+
+  for (const coach of coachRows) {
+    const specialties = Array.isArray(coach.specialties) ? coach.specialties.map(String) : []
+    const content = [
+      `Living Dawn coach: ${String(coach.full_name)}.`,
+      coach.bio ? `Biography: ${String(coach.bio).trim()}` : '',
+      coach.credentials ? `Credentials: ${String(coach.credentials).trim()}` : '',
+      specialties.length ? `Specialties: ${specialties.join(', ')}.` : '',
+    ].filter(Boolean).join('\n')
+    sources.push({
+      source_type: 'coach', source_id: String(coach.profile_id), chunk_index: 0,
+      source_title: String(coach.full_name), source_url: sourceUrl(siteUrl, 'about'), content,
+    })
+  }
+
+  for (const block of siteContentResult.data ?? []) {
+    const pageKey = String(block.page_key)
+    const title = String(block.title)
+    const content = [
+      block.eyebrow ? `Section: ${String(block.eyebrow)}.` : '',
+      block.accent_text ? String(block.accent_text).trim() : '',
+      title,
+      String(block.body).trim(),
+    ].filter(Boolean).join('\n')
+    sources.push({
+      source_type: 'site_page', source_id: String(block.id), chunk_index: 0,
+      source_title: [block.accent_text, title].filter(Boolean).join(' ').trim(),
+      source_url: sourceUrl(siteUrl, pageKey === 'about' ? 'about' : 'services'),
+      content,
     })
   }
   return sources
@@ -231,7 +266,7 @@ Deno.serve(async (request: Request) => {
     const sources = await loadCurrentSources(admin, siteUrl)
     const { data: currentIndex, error: indexError } = await admin.from('content_chunks')
       .select('id,source_type,source_id,chunk_index,source_title,source_url,content,embedding')
-      .in('source_type', ['service', 'session', 'podcast'])
+      .in('source_type', ['service', 'session', 'podcast', 'coach', 'site_page'])
     if (indexError) throw new Error('The Living Dawn search index could not be checked.')
     const indexedByKey = new Map((currentIndex ?? [])
       .map((row) => [indexKey(row.source_type, row.source_id, row.chunk_index), row]))

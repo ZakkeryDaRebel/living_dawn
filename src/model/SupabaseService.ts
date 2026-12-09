@@ -23,6 +23,8 @@ import type {
   ManagerDashboardData,
   ManagedSessionBooking,
   PodcastEpisode,
+  SiteContentBlock,
+  SiteContentPage,
   LivingDawnRagAnswer,
   ServiceListing,
   Session,
@@ -326,6 +328,15 @@ export class SupabaseService extends Service {
       .order('published_at', { ascending: false })
     if (error) throw error
     return data as PodcastEpisode[]
+  }
+
+  async getPublishedSiteContent(pageKey: SiteContentPage): Promise<SiteContentBlock[]> {
+    if (!this.isConfigured()) return []
+    const { data, error } = await this.supabase.from('site_content')
+      .select('id,page_key,content_key,section_key,eyebrow,accent_text,title,body,sort_order')
+      .eq('page_key', pageKey).eq('is_published', true).order('sort_order')
+    if (error) throw error
+    return data as SiteContentBlock[]
   }
 
   async askLivingDawn(question: string): Promise<LivingDawnRagAnswer> {

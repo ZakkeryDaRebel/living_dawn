@@ -2,15 +2,16 @@ import { supabaseServiceFactory } from '../model/SupabaseService'
 import type { ServiceFactory } from '../model/ServiceFactory'
 import type { ServicePort } from '../model/Service'
 import type { SupabaseService } from '../model/SupabaseService'
-import type { AppointmentSlot, ServiceListing } from '../model/types'
+import type { AppointmentSlot, ServiceListing, SiteContentBlock } from '../model/types'
 import { Presenter, type View } from './Presenter'
 
 export type ServiceBackend = ServicePort<SupabaseService, 'getServices' | 'reserveSession' | 'getPublicAppointmentAvailability' | 'reserveAppointment'> &
-  Partial<Pick<SupabaseService, 'onSessionAvailabilityChange'>>
+  Partial<Pick<SupabaseService, 'onSessionAvailabilityChange' | 'getPublishedSiteContent'>>
 
 export interface ServicePageView extends View {
   showLoading(loading: boolean): void
   showServices(services: ServiceListing[]): void
+  showHomeContent?(content: SiteContentBlock[]): void
   showNotice(message: string): void
   showBookingState(sessionId: string | null): void
   showAppointmentSlots(slots: AppointmentSlot[]): void
@@ -32,6 +33,13 @@ export class ServicePresenter extends Presenter<ServicePageView, ServiceBackend>
       () => { if (showLoading) this.view.showLoading(false) },
       'the calendar',
     )
+    if (this.service.getPublishedSiteContent && this.view.showHomeContent) {
+      await this.doFailureReportingOperation(
+        async () => this.view.showHomeContent?.(await this.service.getPublishedSiteContent!('home')),
+        undefined,
+        'homepage content',
+      )
+    }
   }
 
   initialize(): () => void {

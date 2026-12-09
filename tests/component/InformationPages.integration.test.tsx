@@ -8,6 +8,13 @@ import type { BlogPost, BlogPostPreview } from '../../src/model/types'
 import { InformationPresenter } from '../../src/presenter/InformationPresenter'
 import { serviceFixture } from '../fixtures/serviceFixture'
 
+const aboutContent = [
+  { id: 'about-intro', page_key: 'about' as const, content_key: 'about-intro', section_key: 'intro', eyebrow: 'Our name, our approach', accent_text: null, title: 'Wellness is personal, not universal.', body: 'Living Dawn helps people find more joy through personal health experiments.', sort_order: 10 },
+  { id: 'about-new-dawn', page_key: 'about' as const, content_key: 'about-new-dawn', section_key: 'company', eyebrow: null, accent_text: null, title: 'A new dawn, carrying what you’ve learned', body: 'A fresh start can come at any age; each next chapter brings new possibilities, and you carry forward the experience you have already gained.', sort_order: 20 },
+  { id: 'about-small-changes', page_key: 'about' as const, content_key: 'about-small-changes', section_key: 'company', eyebrow: null, accent_text: null, title: 'A guide for your own experiments', body: 'We offer support, accountability, ideas, knowledge, and a fresh perspective.', sort_order: 30 },
+  { id: 'about-ways', page_key: 'about' as const, content_key: 'about-ways-to-grow', section_key: 'company', eyebrow: null, accent_text: null, title: 'Ways to learn and grow', body: 'Our vision includes educational videos, a book, workshops, and worksheets.', sort_order: 40 },
+]
+
 describe('public information pages for an anonymous visitor', () => {
   it('renders the journal without asking for signed-in data', async () => {
     const backend = mock<SupabaseService>()
@@ -88,13 +95,14 @@ describe('public information pages for an anonymous visitor', () => {
       credentials: 'NBC-HWC', specialties: ['movement'],
       profile_image_url: 'https://images.example.test/public-coach.jpg',
     }])
+    when(backend.getPublishedSiteContent('about')).thenResolve(aboutContent)
     render(<AboutPage presenterFactory={(view, pageKey) => new InformationPresenter(view, pageKey, { create: () => instance(backend) })} />)
 
     expect(await screen.findByRole('heading', { name: 'Wellness is personal, not universal.' })).toBeInTheDocument()
-    expect(screen.getByText(/new dawn in your life/)).toBeInTheDocument()
-    expect(screen.getByText(/new possibilities, and you carry forward the experience/)).toBeInTheDocument()
-    expect(screen.getByText(/support, accountability, ideas, knowledge, and a fresh perspective/)).toBeInTheDocument()
-    expect(screen.getByText(/videos, a book, workshops, worksheets/)).toBeInTheDocument()
+    expect(screen.getByText(/more joy through personal health experiments/)).toBeInTheDocument()
+    expect(screen.getByText(/each next chapter brings new possibilities/)).toBeInTheDocument()
+    expect(screen.getByText('We offer support, accountability, ideas, knowledge, and a fresh perspective.')).toBeInTheDocument()
+    expect(screen.getByText('Our vision includes educational videos, a book, workshops, and worksheets.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Public Coach' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Public Coach, health coach' })).toHaveAttribute('src', 'https://images.example.test/public-coach.jpg')
     expect(screen.getByText('Supports sustainable movement.')).toBeInTheDocument()
@@ -108,6 +116,7 @@ describe('public information pages for an anonymous visitor', () => {
       profile_id: 'coach-without-photo', full_name: 'Coach Without Photo', bio: null,
       credentials: null, specialties: [], profile_image_url: null,
     }])
+    when(backend.getPublishedSiteContent('about')).thenResolve(aboutContent)
     render(<AboutPage presenterFactory={(view, pageKey) => new InformationPresenter(view, pageKey, { create: () => instance(backend) })} />)
 
     const portrait = await screen.findByRole('img', { name: 'Living Dawn logo, placeholder portrait for Coach Without Photo' })

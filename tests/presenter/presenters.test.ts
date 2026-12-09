@@ -23,6 +23,23 @@ describe('ServicePresenter', () => {
     verify(view.showLoading(false)).once()
   })
 
+  it('loads published homepage copy from the backend', async () => {
+    const backend = mock<SupabaseService>()
+    const view = mock<ServicePageView>()
+    const content = [{
+      id: 'home-hero-id', page_key: 'home' as const, content_key: 'home-hero', section_key: 'hero',
+      eyebrow: 'A softer place to start', accent_text: 'Wellness is personal,', title: 'not universal',
+      body: 'A published homepage introduction.', sort_order: 10,
+    }]
+    when(backend.getServices()).thenResolve([serviceFixture])
+    when(backend.getPublishedSiteContent('home')).thenResolve(content)
+
+    await new ServicePresenter(instance(view), { create: () => instance(backend) }).load()
+
+    verify(backend.getPublishedSiteContent('home')).once()
+    verify(view.showHomeContent(deepEqual(content))).once()
+  })
+
   it('uses the operation location for non-Error failures and still runs cleanup', async () => {
     const backend = mock<SupabaseService>()
     const view = mock<ServicePageView>()
@@ -187,20 +204,19 @@ describe('InformationPresenter', () => {
       credentials: 'NBC-HWC', specialties: ['movement', 'sleep'],
       profile_image_url: 'https://images.example.test/public-coach.jpg',
     }])
+    when(backend.getPublishedSiteContent('about')).thenResolve([
+      { id: 'intro', page_key: 'about', content_key: 'about-intro', section_key: 'intro', eyebrow: 'Our approach', accent_text: null, title: 'A company story from Supabase', body: 'Published company introduction.', sort_order: 10 },
+      { id: 'company-1', page_key: 'about', content_key: 'about-point', section_key: 'company', eyebrow: null, accent_text: null, title: 'Small changes', body: 'Published company detail.', sort_order: 20 },
+    ])
 
     await new InformationPresenter(instance(view), 'about', { create: () => instance(backend) }).load()
 
     verify(backend.getActiveCoaches()).once()
     verify(view.showPage(anything())).once()
     const [page] = capture(view.showPage).last()
-    expect(page.title).toBe('Wellness is personal, not universal.')
-    expect(page.items.map(({ title }) => title)).toEqual([
-      'A new dawn, carrying what you’ve learned',
-      'Wellness is personal, not universal',
-      'Small changes can lead somewhere big',
-      'A guide for your own experiments',
-      'Ways to learn and grow',
-    ])
+    expect(page.title).toBe('A company story from Supabase')
+    expect(page.intro).toBe('Published company introduction.')
+    expect(page.items).toEqual([{ title: 'Small changes', description: 'Published company detail.' }])
     expect(page.coaches).toEqual([{
       id: 'coach-public',
       name: 'Public Coach',
@@ -217,6 +233,7 @@ describe('InformationPresenter', () => {
     when(backend.getActiveCoaches()).thenResolve([{
       profile_id: 'coach-minimal', full_name: 'New Coach', bio: null, credentials: null, specialties: [],
     }])
+    when(backend.getPublishedSiteContent('about')).thenResolve([])
     await new InformationPresenter(instance(view), 'about', { create: () => instance(backend) }).load()
     const [withCoach] = capture(view.showPage).last()
     expect(withCoach.coaches).toEqual([{
@@ -228,15 +245,10 @@ describe('InformationPresenter', () => {
     const emptyBackend = mock<SupabaseService>()
     const emptyView = mock<InformationPageView>()
     when(emptyBackend.getActiveCoaches()).thenResolve([])
+    when(emptyBackend.getPublishedSiteContent('about')).thenResolve([])
     await new InformationPresenter(instance(emptyView), 'about', { create: () => instance(emptyBackend) }).load()
     const [withoutCoaches] = capture(emptyView.showPage).last()
-    expect(withoutCoaches.items.map(({ title }) => title)).toEqual([
-      'A new dawn, carrying what you’ve learned',
-      'Wellness is personal, not universal',
-      'Small changes can lead somewhere big',
-      'A guide for your own experiments',
-      'Ways to learn and grow',
-    ])
+    expect(withoutCoaches.items).toEqual([])
     expect(withoutCoaches.coaches).toEqual([])
   })
 
@@ -251,8 +263,8 @@ describe('InformationPresenter', () => {
     const unknownView = mock<InformationPageView>()
     await new InformationPresenter(instance(unknownView), 'unexpected-page', { create: () => instance(backend) }).load()
     const [fallbackPage] = capture(unknownView.showPage).last()
-    expect(fallbackPage.title).toBe('Wellness is personal, not universal.')
-    expect(fallbackPage.items).toHaveLength(5)
+    expect(fallbackPage.title).toBe('')
+    expect(fallbackPage.items).toHaveLength(0)
     expect(fallbackPage.coaches).toEqual([])
   })
 

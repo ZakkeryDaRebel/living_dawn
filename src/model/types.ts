@@ -91,7 +91,21 @@ export type PodcastEpisode = {
 export type LivingDawnRagSource = {
   title: string
   url: string
-  type: 'service' | 'session' | 'blog' | 'podcast'
+  type: 'service' | 'session' | 'blog' | 'podcast' | 'coach' | 'site_page'
+}
+
+export type SiteContentPage = 'home' | 'about'
+
+export type SiteContentBlock = {
+  id: string
+  page_key: SiteContentPage
+  content_key: string
+  section_key: string
+  eyebrow: string | null
+  accent_text: string | null
+  title: string
+  body: string
+  sort_order: number
 }
 
 export type LivingDawnRagAnswer = {

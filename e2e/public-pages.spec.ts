@@ -42,6 +42,16 @@ test.beforeEach(async ({ page }) => {
         id: 'episode-1', title: 'A slower morning', description: 'Simple ways to begin gently.',
         audio_url: 'https://audio.example.test/slower-morning.mp3', published_at: '2030-01-01T00:00:00Z', duration_seconds: 900,
       }] })
+    } else if (url.pathname.endsWith('/site_content')) {
+      const pageKey = url.searchParams.get('page_key')
+      await route.fulfill({ json: pageKey === 'eq.home' ? [
+        { id: 'home-hero', page_key: 'home', content_key: 'home-hero', section_key: 'hero', eyebrow: 'Make space for your next step', accent_text: 'Wellness is personal,', title: 'not universal', body: 'Explore movement and health coaching, then try a small change that fits the life you want to live.', sort_order: 10 },
+        { id: 'home-calendar', page_key: 'home', content_key: 'home-calendar', section_key: 'calendar', eyebrow: 'Start where you are', accent_text: null, title: 'Find a time that feels right.', body: 'Join a movement class or choose one-on-one coaching. Each is a chance to explore a small change at a pace that fits you.', sort_order: 20 },
+        { id: 'home-quote', page_key: 'home', content_key: 'home-quote', section_key: 'quote', eyebrow: null, accent_text: null, title: 'A small change can open the door to the bigger changes you want.', body: 'One personal experiment at a time.', sort_order: 30 },
+      ] : pageKey === 'eq.about' ? [
+        { id: 'about-intro', page_key: 'about', content_key: 'about-intro', section_key: 'intro', eyebrow: 'Our name, our approach', accent_text: null, title: 'Wellness is personal, not universal.', body: 'Living Dawn helps people find more joy through better health, behavior change, and personal experimentation.', sort_order: 10 },
+        { id: 'about-new-dawn', page_key: 'about', content_key: 'about-new-dawn', section_key: 'company', eyebrow: null, accent_text: null, title: 'A new dawn, carrying what you’ve learned', body: 'Each next chapter brings new possibilities, and you carry forward the experience you have already gained.', sort_order: 20 },
+      ] : [] })
     } else {
       await route.fulfill({ json: [] })
     }
@@ -58,6 +68,14 @@ test('anonymous visitor can browse the public calendar and cannot see Coach Stud
   await expect(page.getByText(/0 of 10 spots booked · 10 available/)).toBeVisible()
   await expect(page.getByRole('link', { name: 'Coach Studio' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'My account' })).toBeVisible()
+})
+
+test('home and about pages render copy published in Supabase', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Wellness is personal, not universal' })).toBeVisible()
+  await page.getByRole('link', { name: 'About' }).click()
+  await expect(page.getByRole('heading', { name: 'Wellness is personal, not universal.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'A new dawn, carrying what you’ve learned' })).toBeVisible()
 })
 
 test('anonymous visitor is sent to account sign-in when trying to reserve a session', async ({ page }) => {
