@@ -14,9 +14,9 @@
 | 12/5  | Update color scheme, add logo, front end changes with calandar, offers, and photo carosuel with tests                | 4     |
 | 12/7  | Learn diff between migrations and edge functions, fix and add tests, admin dashboard, blog posting and embedding     | 4     |
 | 12/8  | Code cleanup, adjust content to correct buisness concepts, add tests, front page photo, RAG system, prepare for demo | 3.5   |
-| 12/9  | Improve performance, speed, security, make diagrams and finish Final Project Report                                  | 1     |
+| 12/9  | Improve performance, speed, security, make diagrams and finish Final Project Report, then demo in class and post     | 2     |
 
-## Total: 27 hr 0 min / 30 hr
+## Total: 28 hr 0 min / 30 hr
 
 # Final Project Report
 
@@ -30,7 +30,7 @@ The diagrams are found [here](./docs//website-diagrams.md)
 
 ## Demo Video
 
-TODO
+The demo video is [here](./docs//2026-12-09%2017-52-00.mp4)
 
 ## What did I learn?
 
@@ -78,4 +78,4 @@ Booking a session is where concurrency becomes the most important, and that shou
 
 ## Link to post in class channel
 
-TODO
+My [post](<https://teams.microsoft.com/l/message/19:300a7be927c641e594f055f5a835fbe8@thread.tacv2/1796864347049?tenantId=c6fc6e9b-51fb-48a8-b779-9ee564b40413&groupId=b86c5bcb-e75f-451a-ae35-ed8e1c660524&parentMessageId=1796864347049&teamName=CS%20452%20(Fall%202026)%20002&channelName=Report%20-%20Final%20Project&createdTime=1796864347049>) in the class channel
